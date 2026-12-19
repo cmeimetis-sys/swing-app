@@ -444,7 +444,7 @@ function simAngles(tms){
   if(t>endT+retT+.3)sim.swing=null;
   return a}
 function simShift(tms){const W=sim.swing;if(!W)return 0;const P=W.P,t=(tms-W.t0)/1000,amp=.6+.6*P.s,endT=P.tI+.9;if(t<0)return 0;
-  const k=[[0,0],[P.tTop,-.02],[P.tTop+P.down*.6,.11*amp],[P.tI+.3,.13*amp],[endT,.13*amp]];if(t<=endT)return key(t,k);return .13*amp*(1-smooth(Math.min(1,(t-endT)/2)))}
+  const k=[[0,0],[P.tTop*.5,-.04],[P.tTop,-.01],[P.tTop+P.down*.45,.09*amp],[P.tI,.115*amp],[endT,.12*amp]];if(t<=endT)return key(t,k);return .12*amp*(1-smooth(Math.min(1,(t-endT)/2)))}
 function simPose(tms){
   const a=simAngles(tms),z=sim.psi0,sp=a.spike;
   const fore=qmul(qmul(qax(2,z+a.hand),qax(1,70+a.lift)),qax(0,-10));
@@ -1320,35 +1320,38 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
   const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
   // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
   const idealHip=(hand,down)=>{if(!down)return 45*ease((hand/150-.2)/.8);const p=1+(150-hand)/150;return Math.max(-40,45-85*(p-1))};
-  const idealShift=(hand,down)=>!down?-2*ease(hand/150):-2+14*ease((150-hand)/150/.5),SK=2.4,STOL=4;
+  // ideal sideways pelvis shift in cm (+ = toward the target), from tour 3D data: about 4 cm away halfway back,
+  // already coming back before the top (about -1 cm there), about +9 cm by club-parallel in the downswing, about +11.5 cm at impact
+  const idealShift=(hand,down)=>{if(!down)return hand<75?-4*ease(hand/75):-4+3*ease((hand-75)/75);const p=(150-hand)/150;return p<.4?-1+10*ease(p/.4):9+2.5*ease((p-.4)/.6)},SK=2.4,STOL=4,SWAY=-5;
   const latest=s=>s&&s.buf.length?s.buf[s.buf.length-1]:null;
   // ---- follow the rhythm: the ideal hands and hips play on the dials at a chosen pace; you copy them; we score how closely
   const PACE=[{l:'Slow',b:1.35,d:.45},{l:'Medium',b:1.05,d:.35},{l:'Tour',b:.9,d:.3}];let pace=0,cur=null;
   const RH={on:false,t0:0,gap:3,reps:[],last:-1,
     ghost(now){const p=PACE[pace],rep=p.b+p.d+.6+this.gap;let t=(now-this.t0)/1000;if(t<0)return{hand:0,hip:0,ph:'count',left:-t,k:-1,t:0};const k=Math.floor(t/rep);t-=k*rep;
       let hand,ph;if(t<p.b){hand=150*ease(t/p.b);ph='back'}else if(t<p.b+p.d){const x=(t-p.b)/p.d;hand=150*(1-x*x);ph='down'}else if(t<p.b+p.d+.6){const x=(t-p.b-p.d)/.6;hand=-150*(1-(1-x)*(1-x));ph='fin'}else{hand=-150;ph='rest'}
-      const sh=ph==='back'?idealShift(hand,false):ph==='down'?idealShift(hand,true):12,hip=ph==='back'?idealHip(hand,false):ph==='down'?idealHip(hand,true):ph==='fin'?-40-50*clamp((t-p.b-p.d)/.6,0,1):-90;return{hand,hip,sh,ph,k,t}},
+      const sh=ph==='back'?idealShift(hand,false):ph==='down'?idealShift(hand,true):11.5,hip=ph==='back'?idealHip(hand,false):ph==='down'?idealHip(hand,true):ph==='fin'?-40-50*clamp((t-p.b-p.d)/.6,0,1):-90;return{hand,hip,sh,ph,k,t}},
     start(){audioOn();const p=PACE[pace];this.on=true;this.reps=[];this.last=-1;this.t0=performance.now()+3000;[0,1000,2000].forEach((d,i)=>setTimeout(()=>{if(this.on)beep(i<2?660:880,.08)},d));
       const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}say('Follow the yellow hands. 3, 2, 1…','#ffe27a')},
     tick(now){if(!this.on)return null;const g=this.ghost(now),p=PACE[pace];
       if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],sd:[],n:0,fr:[]};beep(660,.08)}
-      if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,gs:g.sh,h:fresh?cur.hand:null,p:fresh?cur.hip:null,s:fresh&&cur.shift!=null?cur.shift:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08)}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
-        if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep);if(cur.shift!=null)R.sd.push(clamp(cur.shift-g.sh,-25,25))}R.n++}}
+      if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(R.s0==null&&fresh&&cur.shift!=null&&g.t<.15)R.s0=cur.shift;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,gs:g.sh,h:fresh?cur.hand:null,p:fresh?cur.hip:null,s:fresh&&cur.shift!=null?cur.shift:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08);if(sgS&&cur&&now-cur.t<150&&cur.shift!=null&&R.s0!=null)R.topS=cur.shift-R.s0}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
+        if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep);if(sgS&&cur.shift!=null)R.sd.push(clamp(cur.shift-g.sh,-25,25))}R.n++}}
       return g},
     stop(){if(!this.on)return;this.on=false;const e=$('lvRh');if(e){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}this.report()},
     report(){const reps=this.reps.filter(r=>r&&r.n>=8),p=PACE[pace],avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,mabs=a=>avg(a.map(Math.abs));
       if(!reps.length){say(this.reps.length?'No movement came through. Connect the sensors or turn on the camera to get a score.':'Stopped','#a3b0a8');return}
-      const sc=r=>Math.round(clamp(100-.5*mabs([...r.hb,...r.hd])-1.1*mabs([...r.pb,...r.pd])-1.2*Math.max(0,mabs(r.sd)-STOL),0,100)),scores=reps.map(sc),tot=Math.round(avg(scores));
-      const all=k=>reps.flatMap(r=>r[k]),hb=avg(all('hb')),hd=avg(all('hd')),pb=avg(all('pb')),pd=avg(all('pd')),sdA=all('sd'),sd=avg(sdA);
+      const sc=r=>Math.round(clamp(100-.5*mabs([...r.hb,...r.hd])-1.1*mabs([...r.pb,...r.pd])-1.2*Math.max(0,mabs(r.sd)-STOL)-(r.topS!=null?1.5*Math.max(0,SWAY-r.topS):0),0,100)),scores=reps.map(sc),tot=Math.round(avg(scores));
+      const all=k=>reps.flatMap(r=>r[k]),hb=avg(all('hb')),hd=avg(all('hd')),pb=avg(all('pb')),pd=avg(all('pd')),sdA=all('sd'),sd=avg(sdA),tops=reps.filter(r=>r.topS!=null).map(r=>r.topS),topS=tops.length?avg(tops):null,sways=tops.filter(v=>v<SWAY).length;
       const notes=[];
       if(Math.abs(hb)>10)notes.push([Math.abs(hb),hb>0?'Your backswing ran ahead of the guide. Let the yellow hands pull you back slowly.':'You fell behind on the way back. Start together with the guide.']);
       if(Math.abs(hd)>12)notes.push([Math.abs(hd),hd<0?'You rushed the downswing. Wait at the top until the guide starts down.':'Your downswing came late. Start down with the guide.']);
       if(Math.abs(pb)>8)notes.push([Math.abs(pb)*1.3,pb>0?'Your hips turned too early or too far going back. Keep the belt quiet for the first part.':'Your hips didn’t turn enough going back. Let the belt buckle turn with the guide.']);
       if(Math.abs(pd)>10)notes.push([Math.abs(pd)*1.3,pd>0?'On the way down your hips stayed closed. Start the downswing with the belt buckle.':'Your hips opened faster than the guide. Smoother, not harder.']);
+      if(sways&&topS!=null)notes.push([12+sways*3,`Sway: at the top your hips were still ${Math.round(-Math.min(...tops))} cm away from the target in ${sways} of ${tops.length} swings. A little drift early is normal, but start moving back toward the target before the top.`]);
       if(sdA.length&&sd<-5)notes.push([Math.abs(sd)*1.5,'Your hips turned without shifting first. Bump the belt buckle a hand’s width toward the target as you start down.']);
       if(sdA.length&&sd>7)notes.push([sd*1.2,'Your hips slid too far toward the target. Shift a little, then turn.']);
       notes.sort((a,b)=>b[0]-a[0]);const best=scores.indexOf(Math.max(...scores)),col=v=>v>=85?'#c8f25a':v>=65?'#ff9f45':'#ff6b6b';
-      const head=tot>=85?'You matched the rhythm.':tot>=65?'Close. One thing to tidy up.':'Not in sync yet.';
+      const head=tot>=85?(notes.length?'Good rhythm. One thing to tidy up.':'You matched the rhythm.'):tot>=65?'Close. One thing to tidy up.':'Not in sync yet.';
       $('sheet').innerHTML=`<div class="sess"><div class="lbl" style="letter-spacing:1.5px;text-transform:uppercase;font-size:11px">Follow the rhythm · ${p.l} · ${(p.b/p.d).toFixed(1)}:1</div>
         <h2 style="font:700 26px/1.15 'Space Grotesk',sans-serif;margin:6px 0 10px">${head}</h2>
         <div class="sesst"><div><span>Score</span><b style="color:${col(tot)}">${tot}</b></div><div><span>Swings</span><b>${reps.length}</b></div><div><span>Best</span><b style="color:${col(scores[best])}">${scores[best]}</b></div><div><span>Pace</span><b>${(p.b+p.d).toFixed(2)}<small> s</small></b></div></div>
@@ -1357,7 +1360,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
         <div class="rvbox"><svg id="rvSvg" viewBox="0 0 320 196" width="100%" role="img" aria-label="Your hands and hips against the guide"></svg>
         <div class="rvctl"><button class="btn" id="rvPlay" aria-label="Play">▶</button><input type="range" id="rvSl" min="0" max="1000" value="0" aria-label="Scrub through the swing"></div>
         <div class="rvleg"><span><i style="background:#6cb8ff"></i>Your hands</span><span><i style="background:#ff9f45"></i>Your hips</span><span><i style="background:#ffe27a"></i>Guide</span></div></div>
-        <div class="csrows"><div class="csrow"><span>Hands vs guide</span><b>${hb>=0?'+':''}${Math.round(hb)}° / ${hd>=0?'+':''}${Math.round(hd)}°</b><small>back / down. Plus means ahead going back, behind coming down.</small></div><div class="csrow"><span>Hips vs guide</span><b>${pb>=0?'+':''}${Math.round(pb)}° / ${pd>=0?'+':''}${Math.round(pd)}°</b><small>back / down. Plus means more turned than the guide.</small></div>${sdA.length?`<div class="csrow"><span>Shift vs guide</span><b>${sd>=0?'+':''}${Math.round(sd)} cm</b><small>coming down. Plus means further toward the target.${src==='cam'?'':' From the belt sensor this is a rough estimate.'}</small></div>`:''}</div>
+        <div class="csrows"><div class="csrow"><span>Hands vs guide</span><b>${hb>=0?'+':''}${Math.round(hb)}° / ${hd>=0?'+':''}${Math.round(hd)}°</b><small>back / down. Plus means ahead going back, behind coming down.</small></div><div class="csrow"><span>Hips vs guide</span><b>${pb>=0?'+':''}${Math.round(pb)}° / ${pd>=0?'+':''}${Math.round(pd)}°</b><small>back / down. Plus means more turned than the guide.</small></div>${sdA.length?`<div class="csrow"><span>Shift vs guide</span><b>${topS!=null?`${topS>=0?'+':''}${Math.round(topS)} / `:''}${sd>=0?'+':''}${Math.round(sd)} cm</b><small>${topS!=null?'your position at the top (ideal about 0) / ':''}coming down vs the guide. Plus means toward the target.${src==='cam'?'':' From the belt sensor this is a rough estimate.'}</small></div>`:''}</div>
         <button class="btn pri big" id="sessOk" style="width:100%;margin-top:14px">Done</button></div>`;
       $('scrim').hidden=false;$('sessOk').onclick=()=>{rv.stop();$('scrim').hidden=true};const rv=review(reps,scores);VOICE.say(`Score ${tot}. ${notes.length?notes[0][1]:'You matched the rhythm.'}`,200)}};
   // replay one recorded swing on mini dials: your hands and hips (colour) against the guide (yellow), scrubbed with a slider
