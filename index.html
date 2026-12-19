@@ -282,6 +282,9 @@ h2.big{font:700 22px/1.2 'Space Grotesk',sans-serif;margin-top:4px}
 .plTab .sc.bog{border:1.5px solid var(--amb)}.plTab .sc.dbl{border:1.5px solid var(--red);box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--red)}
 .plBagRow{border-top:1px solid var(--line);padding-top:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#rvDots button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;padding:0;margin:0 6px 0 0;cursor:pointer}#rvDots button[aria-pressed=true]{border-color:#f2f5f3;transform:scale(1.15)}
+.rvbox{background:#141c18;border-radius:14px;padding:8px;margin:8px 0 6px}.rvctl{display:flex;gap:10px;align-items:center;margin-top:6px}.rvctl .btn{min-width:48px;padding:8px 0}.rvctl input{flex:1;accent-color:#c8f25a;height:32px}
+.rvleg{display:flex;gap:14px;font-size:12px;color:#a3b0a8;margin-top:4px}.rvleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -1323,8 +1326,8 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
     start(){audioOn();const p=PACE[pace];this.on=true;this.reps=[];this.last=-1;this.t0=performance.now()+3000;[0,1000,2000].forEach((d,i)=>setTimeout(()=>{if(this.on)beep(i<2?660:880,.08)},d));
       const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}say('Follow the yellow hands. 3, 2, 1…','#ffe27a')},
     tick(now){if(!this.on)return null;const g=this.ghost(now),p=PACE[pace];
-      if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],n:0};beep(660,.08)}
-      if(g.k>=0){const R=this.reps[g.k];if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08)}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
+      if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],n:0,fr:[]};beep(660,.08)}
+      if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,h:fresh?cur.hand:null,p:fresh?cur.hip:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08)}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
         if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep)}R.n++}}
       return g},
     stop(){if(!this.on)return;this.on=false;const e=$('lvRh');if(e){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}this.report()},
@@ -1343,10 +1346,37 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
         <h2 style="font:700 26px/1.15 'Space Grotesk',sans-serif;margin:6px 0 10px">${head}</h2>
         <div class="sesst"><div><span>Score</span><b style="color:${col(tot)}">${tot}</b></div><div><span>Swings</span><b>${reps.length}</b></div><div><span>Best</span><b style="color:${col(scores[best])}">${scores[best]}</b></div><div><span>Pace</span><b>${(p.b+p.d).toFixed(2)}<small> s</small></b></div></div>
         <div class="csrows">${(notes.length?notes.slice(0,2).map(n=>`<div class="csins">${n[1]}</div>`).join(''):'<div class="csins">Hands and hips stayed with the guide the whole way. Try the next pace up.</div>')}</div>
-        <div class="lbl" style="margin:12px 0 6px">Each swing</div><div class="sessdots">${scores.map(v=>`<i style="background:${col(v)}"></i>`).join('')}</div>
+        <div class="lbl" style="margin:12px 0 6px">Review a swing · tap a dot</div><div class="sessdots" id="rvDots">${scores.map((v,i)=>`<button data-rv="${i}" aria-label="Swing ${i+1}, score ${v}" style="background:${col(v)}"></button>`).join('')}</div>
+        <div class="rvbox"><svg id="rvSvg" viewBox="0 0 320 178" width="100%" role="img" aria-label="Your hands and hips against the guide"></svg>
+        <div class="rvctl"><button class="btn" id="rvPlay" aria-label="Play">▶</button><input type="range" id="rvSl" min="0" max="1000" value="0" aria-label="Scrub through the swing"></div>
+        <div class="rvleg"><span><i style="background:#6cb8ff"></i>Your hands</span><span><i style="background:#ff9f45"></i>Your hips</span><span><i style="background:#ffe27a"></i>Guide</span></div></div>
         <div class="csrows"><div class="csrow"><span>Hands vs guide</span><b>${hb>=0?'+':''}${Math.round(hb)}° / ${hd>=0?'+':''}${Math.round(hd)}°</b><small>back / down. Plus means ahead going back, behind coming down.</small></div><div class="csrow"><span>Hips vs guide</span><b>${pb>=0?'+':''}${Math.round(pb)}° / ${pd>=0?'+':''}${Math.round(pd)}°</b><small>back / down. Plus means more turned than the guide.</small></div></div>
         <button class="btn pri big" id="sessOk" style="width:100%;margin-top:14px">Done</button></div>`;
-      $('scrim').hidden=false;$('sessOk').onclick=()=>{$('scrim').hidden=true};VOICE.say(`Score ${tot}. ${notes.length?notes[0][1]:'You matched the rhythm.'}`,200)}};
+      $('scrim').hidden=false;$('sessOk').onclick=()=>{rv.stop();$('scrim').hidden=true};const rv=review(reps,scores);VOICE.say(`Score ${tot}. ${notes.length?notes[0][1]:'You matched the rhythm.'}`,200)}};
+  // replay one recorded swing on mini dials: your hands and hips (colour) against the guide (yellow), scrubbed with a slider
+  function review(reps,scores){let ri=scores.indexOf(Math.min(...scores)),pos=0,raf2=0,last=0;const f1=n=>n.toFixed(1),PHN={back:'Backswing',down:'Downswing',fin:'Finish',rest:'Finish'};
+    const HX=82,HY=60,HL=50,hp=a=>[HX-Math.sin(a*Rr)*HL,HY+Math.cos(a*Rr)*HL],PX=240,PY=78,PL=50,pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
+    const show=()=>{const svg=$('rvSvg');if(!svg)return;const fr=reps[ri].fr;if(!fr.length)return;const i=Math.min(fr.length-1,Math.round(pos*(fr.length-1))),F=fr[i];
+      let g=`<rect width="320" height="178" rx="12" fill="#0f1613"/><g font-family="Inter,sans-serif">`;
+      g+=`<text x="12" y="18" font-size="11" font-weight="700" fill="#6cb8ff">HANDS</text><text x="190" y="18" font-size="11" font-weight="700" fill="#ff9f45">HIPS</text>`;
+      g+=`<circle cx="${HX}" cy="${HY}" r="${HL}" fill="none" stroke="#24312b" stroke-width="2"/><circle cx="${PX}" cy="${PY}" r="${PL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
+      // faded path of the whole swing so far
+      const path=(k,fn)=>{let d='';fr.slice(0,i+1).forEach(q=>{if(q[k]==null)return;const c=fn(q[k]);d+=(d?'L':'M')+f1(c[0])+' '+f1(c[1])});return d};
+      const dh=path('h',hp);if(dh)g+=`<path d="${dh}" fill="none" stroke="#6cb8ff" stroke-opacity=".3" stroke-width="2"/>`;
+      const gh=hp(F.gh),gp=pp(F.gp);g+=`<line x1="${HX}" y1="${HY}" x2="${f1(gh[0])}" y2="${f1(gh[1])}" stroke="#ffe27a" stroke-opacity=".75" stroke-width="8" stroke-linecap="round"/><line x1="${PX}" y1="${PY}" x2="${f1(gp[0])}" y2="${f1(gp[1])}" stroke="#ffe27a" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>`;
+      let dH='–',dP='–';
+      if(F.h!=null){const q=hp(F.h);g+=`<line x1="${HX}" y1="${HY}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#6cb8ff" stroke-width="5" stroke-linecap="round"/><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="7" fill="#f2f5f3" stroke="#6cb8ff" stroke-width="3"/>`;dH=Math.round(F.h-F.gh)}
+      if(F.p!=null){const q=pp(F.p);g+=`<line x1="${f1(2*PX-q[0])}" y1="${f1(2*PY-q[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#ff9f45" stroke-width="7" stroke-linecap="round"/>`;dP=Math.round(F.p-F.gp)}
+      const sg=v=>typeof v==='number'?(v>0?'+':'')+v+'°':v,tone=(v,t)=>typeof v!=='number'?'#a3b0a8':Math.abs(v)<=t?'#c8f25a':'#ff9f45';
+      g+=`<text x="${HX}" y="128" text-anchor="middle" font-size="12" fill="${tone(dH,15)}">${sg(dH)} vs guide</text><text x="${PX}" y="146" text-anchor="middle" font-size="12" fill="${tone(dP,TOL)}">${sg(dP)} vs guide</text>`;
+      g+=`<text x="12" y="166" font-size="12" fill="#a3b0a8">Swing ${ri+1} · ${scores[ri]} pts · ${PHN[F.ph]||''} · ${F.t.toFixed(2)} s</text></g>`;svg.innerHTML=g;
+      const sl=$('rvSl');if(sl&&document.activeElement!==sl)sl.value=Math.round(pos*1000)};
+    const stop=()=>{cancelAnimationFrame(raf2);raf2=0;const b=$('rvPlay');if(b){b.textContent='▶';b.setAttribute('aria-label','Play')}};
+    const play=()=>{if(raf2){stop();return}const fr=reps[ri].fr,dur=Math.max(.5,fr[fr.length-1].t-fr[0].t)*2.5;if(pos>=1)pos=0;last=performance.now();const b=$('rvPlay');b.textContent='❚❚';b.setAttribute('aria-label','Pause');
+      const st=n=>{if(!$('rvSvg'))return stop();pos=Math.min(1,pos+(n-last)/1000/dur);last=n;show();if(pos>=1)return stop();raf2=requestAnimationFrame(st)};raf2=requestAnimationFrame(st)};
+    const pick=i=>{ri=i;pos=0;stop();document.querySelectorAll('#rvDots button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rv===ri));show()};
+    document.querySelectorAll('#rvDots button').forEach(b=>b.onclick=()=>pick(+b.dataset.rv));
+    $('rvSl').oninput=e=>{stop();pos=+e.target.value/1000;show()};$('rvPlay').onclick=play;pick(ri);return{stop,pick,show,_set:v=>{pos=v;show()}}}
   function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
   function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
   function newBase(){prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();say('Ready. Swing when you like','#a3b0a8')}
