@@ -357,6 +357,7 @@ const qnorm=q=>{const n=Math.hypot(...q)||1;return q.map(v=>v/n)};
 const qax=(ax,deg)=>{const h=deg*D/2,s=Math.sin(h);return[Math.cos(h),ax===0?s:0,ax===1?s:0,ax===2?s:0]};
 const qEul=(r,p,y)=>qmul(qmul(qax(2,y),qax(1,p)),qax(0,r)); // ZYX
 const eul=q=>{const[w,x,y,z]=q;return[Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y))*R,Math.asin(clamp(2*(w*y-z*x),-1,1))*R,Math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))*R]};
+const qrot=(q,v)=>{const p=qmul(qmul(q,[0,...v]),qconj(q));return[p[1],p[2],p[3]]};
 const qrotInv=(q,v)=>{const p=qmul(qmul(qconj(q),[0,...v]),q);return[p[1],p[2],p[3]]};
 const nlerp=(a,b,f)=>{const d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],s=d<0?-1:1;return qnorm(a.map((v,i)=>v+(s*b[i]-v)*f))};
 const twistZ=q=>2*Math.atan2(q[3],q[0])*R;
@@ -442,6 +443,8 @@ function simAngles(tms){
   if(Math.abs(t-P.tI)<.012)a.spike=5;
   if(t>endT+retT+.3)sim.swing=null;
   return a}
+function simShift(tms){const W=sim.swing;if(!W)return 0;const P=W.P,t=(tms-W.t0)/1000,amp=.6+.6*P.s,endT=P.tI+.9;if(t<0)return 0;
+  const k=[[0,0],[P.tTop,-.02],[P.tTop+P.down*.6,.11*amp],[P.tI+.3,.13*amp],[endT,.13*amp]];if(t<=endT)return key(t,k);return .13*amp*(1-smooth(Math.min(1,(t-endT)/2)))}
 function simPose(tms){
   const a=simAngles(tms),z=sim.psi0,sp=a.spike;
   const fore=qmul(qmul(qax(2,z+a.hand),qax(1,70+a.lift)),qax(0,-10));
@@ -453,6 +456,7 @@ function simGen(s,tms){
   let gyro=[0,0,0];if(s.prevQ){let d=qmul(qconj(s.prevQ),q);if(d[0]<0)d=d.map(v=>-v);gyro=[1,2,3].map(i=>2*d[i]/dt*R)}s.prevQ=q;
   const acc=qrotInv(q,[0,0,1]).map(v=>v+gauss()*.01);
   if(P.spike[s.role])acc[0]+=P.spike[s.role];
+  if(s.role==='belt'&&sim.swing){const h=.01,a=(simShift(tms+h*1000)-2*simShift(tms)+simShift(tms-h*1000))/(h*h)/9.81,z=sim.psi0*D,lin=qrotInv(q,[Math.cos(z)*a,Math.sin(z)*a,0]);for(let i=0;i<3;i++)acc[i]+=lin[i]}
   if(sim.tapAt&&tms>=sim.tapAt&&tms<sim.tapAt+20)acc[2]+=3.2;
   return encodePacket(acc,gyro.map(g=>g+gauss()*.4),eul(q))}
 function simTick(){
@@ -1295,13 +1299,13 @@ const M3D=(()=>{let T=null,R,scene,cam,raf=0,root=null,mx=null,ring,ground,clk=0
   return{open,stop,attach,_dur:()=>DUR,setFault:f=>{fid=f},_seek:t=>{clk=t;playing=false;hold=0;keyDone=true},_t:k=>keyT(k),_ph:()=>PH,_you:()=>youD&&youD.dbg,_cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;view='free'}}})();
 function renderM3D(){M3D.open($('m3d'))}
 /* ============ live hands & hips: two dials driven by the sensors in real time ============ */
-const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
+const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
   // camera stand-in for the sensors: hands = angle of the wrists around the shoulders, hips = turn of the hip line from the 3D pose
   const CAM={on:false,stream:null,v:null,h:null,p:null,seen:0,hist:[],busy:false,
     async start(){const blocked=document.featurePolicy&&document.featurePolicy.allowsFeature&&!document.featurePolicy.allowsFeature('camera');
       if(blocked||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error(inFrame?'The live camera is blocked inside Claude. Open your website copy in Safari or Bluefy.':'This browser can’t use the live camera.');
       this.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
-      const v=$('lvV');v.srcObject=this.stream;v.hidden=false;try{await v.play()}catch(e){}this.v=v;await loadPose();this.on=true;this.h=this.p=null;this.hist=[];this.loop()},
+      const v=$('lvV');v.srcObject=this.stream;v.hidden=false;try{await v.play()}catch(e){}this.v=v;await loadPose();this.on=true;this.h=this.p=this.s=null;this.hist=[];this.loop()},
     stop(){this.on=false;if(this.stream){this.stream.getTracks().forEach(t=>t.stop());this.stream=null}const v=$('lvV');if(v){v.srcObject=null;v.hidden=true}},
     loop(){if(!this.on)return;const go=()=>{if(!this.on)return;const v=this.v;
         if(v&&v.readyState>=2&&!this.busy){this.busy=true;const ts=Math.max(Math.floor(performance.now()),(window.__mpTs||0)+1);window.__mpTs=ts;let r=null;try{r=MP.detectForVideo(v,ts)}catch(e){}this.busy=false;
@@ -1309,37 +1313,40 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
           if(l&&w&&l[15].visibility>.3&&l[16].visibility>.3&&l[23].visibility>.3){const W=v.videoWidth,H=v.videoHeight,sx=(l[11].x+l[12].x)/2*W,sy=(l[11].y+l[12].y)/2*H,wx=(l[15].x+l[16].x)/2*W,wy=(l[15].y+l[16].y)/2*H;
             const h=Math.atan2(wx-sx,wy-sy)/Rr,p=Math.atan2(w[23].z-w[24].z,w[23].x-w[24].x)/Rr,unw=(a,q)=>{if(q==null)return a;while(a-q>180)a-=360;while(a-q<-180)a+=360;return a};
             const hu=unw(h,this.h),pu=unw(p,this.p);this.h=this.h==null?hu:this.h+.6*(hu-this.h);this.p=this.p==null?pu:this.p+.45*(pu-this.p);this.seen=ts;
-            this.hist.push({t:ts,x:wx/W,y:wy/H});if(this.hist.length>60)this.hist.shift()}}
+            const sw=Math.abs(l[11].x-l[12].x)*W;if(sw>10){const sx=((l[23].x+l[24].x)/2*W)/sw*40;this.s=this.s==null?sx:this.s+.4*(sx-this.s)}this.hist.push({t:ts,x:wx/W,y:wy/H});if(this.hist.length>60)this.hist.shift()}}
         if(v&&v.requestVideoFrameCallback)v.requestVideoFrameCallback(go);else setTimeout(go,33)};go()},
     quiet(now){const H=this.hist.filter(f=>f.t>now-800);if(H.length<6||now-this.seen>300)return false;const mx=Math.max(...H.map(f=>Math.hypot(f.x-H[0].x,f.y-H[0].y)));return mx<.02}};
   let raf=0,base=null,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
   const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
   // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
   const idealHip=(hand,down)=>{if(!down)return 45*ease((hand/150-.2)/.8);const p=1+(150-hand)/150;return Math.max(-40,45-85*(p-1))};
+  const idealShift=(hand,down)=>!down?-2*ease(hand/150):-2+14*ease((150-hand)/150/.5),SK=2.4,STOL=4;
   const latest=s=>s&&s.buf.length?s.buf[s.buf.length-1]:null;
   // ---- follow the rhythm: the ideal hands and hips play on the dials at a chosen pace; you copy them; we score how closely
   const PACE=[{l:'Slow',b:1.35,d:.45},{l:'Medium',b:1.05,d:.35},{l:'Tour',b:.9,d:.3}];let pace=0,cur=null;
   const RH={on:false,t0:0,gap:3,reps:[],last:-1,
     ghost(now){const p=PACE[pace],rep=p.b+p.d+.6+this.gap;let t=(now-this.t0)/1000;if(t<0)return{hand:0,hip:0,ph:'count',left:-t,k:-1,t:0};const k=Math.floor(t/rep);t-=k*rep;
       let hand,ph;if(t<p.b){hand=150*ease(t/p.b);ph='back'}else if(t<p.b+p.d){const x=(t-p.b)/p.d;hand=150*(1-x*x);ph='down'}else if(t<p.b+p.d+.6){const x=(t-p.b-p.d)/.6;hand=-150*(1-(1-x)*(1-x));ph='fin'}else{hand=-150;ph='rest'}
-      const hip=ph==='back'?idealHip(hand,false):ph==='down'?idealHip(hand,true):ph==='fin'?-40-50*clamp((t-p.b-p.d)/.6,0,1):-90;return{hand,hip,ph,k,t}},
+      const sh=ph==='back'?idealShift(hand,false):ph==='down'?idealShift(hand,true):12,hip=ph==='back'?idealHip(hand,false):ph==='down'?idealHip(hand,true):ph==='fin'?-40-50*clamp((t-p.b-p.d)/.6,0,1):-90;return{hand,hip,sh,ph,k,t}},
     start(){audioOn();const p=PACE[pace];this.on=true;this.reps=[];this.last=-1;this.t0=performance.now()+3000;[0,1000,2000].forEach((d,i)=>setTimeout(()=>{if(this.on)beep(i<2?660:880,.08)},d));
       const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}say('Follow the yellow hands. 3, 2, 1…','#ffe27a')},
     tick(now){if(!this.on)return null;const g=this.ghost(now),p=PACE[pace];
-      if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],n:0,fr:[]};beep(660,.08)}
-      if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,h:fresh?cur.hand:null,p:fresh?cur.hip:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08)}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
-        if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep)}R.n++}}
+      if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],sd:[],n:0,fr:[]};beep(660,.08)}
+      if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,gs:g.sh,h:fresh?cur.hand:null,p:fresh?cur.hip:null,s:fresh&&cur.shift!=null?cur.shift:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08)}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
+        if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep);if(cur.shift!=null)R.sd.push(clamp(cur.shift-g.sh,-25,25))}R.n++}}
       return g},
     stop(){if(!this.on)return;this.on=false;const e=$('lvRh');if(e){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}this.report()},
     report(){const reps=this.reps.filter(r=>r&&r.n>=8),p=PACE[pace],avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,mabs=a=>avg(a.map(Math.abs));
       if(!reps.length){say(this.reps.length?'No movement came through. Connect the sensors or turn on the camera to get a score.':'Stopped','#a3b0a8');return}
-      const sc=r=>Math.round(clamp(100-.5*mabs([...r.hb,...r.hd])-1.1*mabs([...r.pb,...r.pd]),0,100)),scores=reps.map(sc),tot=Math.round(avg(scores));
-      const all=k=>reps.flatMap(r=>r[k]),hb=avg(all('hb')),hd=avg(all('hd')),pb=avg(all('pb')),pd=avg(all('pd'));
+      const sc=r=>Math.round(clamp(100-.5*mabs([...r.hb,...r.hd])-1.1*mabs([...r.pb,...r.pd])-1.2*Math.max(0,mabs(r.sd)-STOL),0,100)),scores=reps.map(sc),tot=Math.round(avg(scores));
+      const all=k=>reps.flatMap(r=>r[k]),hb=avg(all('hb')),hd=avg(all('hd')),pb=avg(all('pb')),pd=avg(all('pd')),sdA=all('sd'),sd=avg(sdA);
       const notes=[];
       if(Math.abs(hb)>10)notes.push([Math.abs(hb),hb>0?'Your backswing ran ahead of the guide. Let the yellow hands pull you back slowly.':'You fell behind on the way back. Start together with the guide.']);
       if(Math.abs(hd)>12)notes.push([Math.abs(hd),hd<0?'You rushed the downswing. Wait at the top until the guide starts down.':'Your downswing came late. Start down with the guide.']);
       if(Math.abs(pb)>8)notes.push([Math.abs(pb)*1.3,pb>0?'Your hips turned too early or too far going back. Keep the belt quiet for the first part.':'Your hips didn’t turn enough going back. Let the belt buckle turn with the guide.']);
       if(Math.abs(pd)>10)notes.push([Math.abs(pd)*1.3,pd>0?'On the way down your hips stayed closed. Start the downswing with the belt buckle.':'Your hips opened faster than the guide. Smoother, not harder.']);
+      if(sdA.length&&sd<-5)notes.push([Math.abs(sd)*1.5,'Your hips turned without shifting first. Bump the belt buckle a hand’s width toward the target as you start down.']);
+      if(sdA.length&&sd>7)notes.push([sd*1.2,'Your hips slid too far toward the target. Shift a little, then turn.']);
       notes.sort((a,b)=>b[0]-a[0]);const best=scores.indexOf(Math.max(...scores)),col=v=>v>=85?'#c8f25a':v>=65?'#ff9f45':'#ff6b6b';
       const head=tot>=85?'You matched the rhythm.':tot>=65?'Close. One thing to tidy up.':'Not in sync yet.';
       $('sheet').innerHTML=`<div class="sess"><div class="lbl" style="letter-spacing:1.5px;text-transform:uppercase;font-size:11px">Follow the rhythm · ${p.l} · ${(p.b/p.d).toFixed(1)}:1</div>
@@ -1347,17 +1354,18 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
         <div class="sesst"><div><span>Score</span><b style="color:${col(tot)}">${tot}</b></div><div><span>Swings</span><b>${reps.length}</b></div><div><span>Best</span><b style="color:${col(scores[best])}">${scores[best]}</b></div><div><span>Pace</span><b>${(p.b+p.d).toFixed(2)}<small> s</small></b></div></div>
         <div class="csrows">${(notes.length?notes.slice(0,2).map(n=>`<div class="csins">${n[1]}</div>`).join(''):'<div class="csins">Hands and hips stayed with the guide the whole way. Try the next pace up.</div>')}</div>
         <div class="lbl" style="margin:12px 0 6px">Review a swing · tap a dot</div><div class="sessdots" id="rvDots">${scores.map((v,i)=>`<button data-rv="${i}" aria-label="Swing ${i+1}, score ${v}" style="background:${col(v)}"></button>`).join('')}</div>
-        <div class="rvbox"><svg id="rvSvg" viewBox="0 0 320 178" width="100%" role="img" aria-label="Your hands and hips against the guide"></svg>
+        <div class="rvbox"><svg id="rvSvg" viewBox="0 0 320 196" width="100%" role="img" aria-label="Your hands and hips against the guide"></svg>
         <div class="rvctl"><button class="btn" id="rvPlay" aria-label="Play">▶</button><input type="range" id="rvSl" min="0" max="1000" value="0" aria-label="Scrub through the swing"></div>
         <div class="rvleg"><span><i style="background:#6cb8ff"></i>Your hands</span><span><i style="background:#ff9f45"></i>Your hips</span><span><i style="background:#ffe27a"></i>Guide</span></div></div>
-        <div class="csrows"><div class="csrow"><span>Hands vs guide</span><b>${hb>=0?'+':''}${Math.round(hb)}° / ${hd>=0?'+':''}${Math.round(hd)}°</b><small>back / down. Plus means ahead going back, behind coming down.</small></div><div class="csrow"><span>Hips vs guide</span><b>${pb>=0?'+':''}${Math.round(pb)}° / ${pd>=0?'+':''}${Math.round(pd)}°</b><small>back / down. Plus means more turned than the guide.</small></div></div>
+        <div class="csrows"><div class="csrow"><span>Hands vs guide</span><b>${hb>=0?'+':''}${Math.round(hb)}° / ${hd>=0?'+':''}${Math.round(hd)}°</b><small>back / down. Plus means ahead going back, behind coming down.</small></div><div class="csrow"><span>Hips vs guide</span><b>${pb>=0?'+':''}${Math.round(pb)}° / ${pd>=0?'+':''}${Math.round(pd)}°</b><small>back / down. Plus means more turned than the guide.</small></div>${sdA.length?`<div class="csrow"><span>Shift vs guide</span><b>${sd>=0?'+':''}${Math.round(sd)} cm</b><small>coming down. Plus means further toward the target.${src==='cam'?'':' From the belt sensor this is a rough estimate.'}</small></div>`:''}</div>
         <button class="btn pri big" id="sessOk" style="width:100%;margin-top:14px">Done</button></div>`;
       $('scrim').hidden=false;$('sessOk').onclick=()=>{rv.stop();$('scrim').hidden=true};const rv=review(reps,scores);VOICE.say(`Score ${tot}. ${notes.length?notes[0][1]:'You matched the rhythm.'}`,200)}};
   // replay one recorded swing on mini dials: your hands and hips (colour) against the guide (yellow), scrubbed with a slider
   function review(reps,scores){let ri=scores.indexOf(Math.min(...scores)),pos=0,raf2=0,last=0;const f1=n=>n.toFixed(1),PHN={back:'Backswing',down:'Downswing',fin:'Finish',rest:'Finish'};
-    const HX=82,HY=60,HL=50,hp=a=>[HX-Math.sin(a*Rr)*HL,HY+Math.cos(a*Rr)*HL],PX=240,PY=78,PL=50,pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
+    const HX=82,HY=60,HL=50,hp=a=>[HX-Math.sin(a*Rr)*HL,HY+Math.cos(a*Rr)*HL],PX0=240,PY=72,PL=46,sx=c=>PX0-clamp(c,-20,20)*SK*.85;let PX=PX0;const pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
     const show=()=>{const svg=$('rvSvg');if(!svg)return;const fr=reps[ri].fr;if(!fr.length)return;const i=Math.min(fr.length-1,Math.round(pos*(fr.length-1))),F=fr[i];
-      let g=`<rect width="320" height="178" rx="12" fill="#0f1613"/><g font-family="Inter,sans-serif">`;
+      PX=F.s!=null?sx(F.s):PX0;let g=`<rect width="320" height="196" rx="12" fill="#0f1613"/><g font-family="Inter,sans-serif">`;
+      if(F.gs!=null){const TY=PY+PL+14;g+=`<line x1="${PX0-44}" y1="${TY}" x2="${PX0+44}" y2="${TY}" stroke="#24312b" stroke-width="4" stroke-linecap="round"/><text x="${PX0-48}" y="${TY+4}" text-anchor="end" font-size="10" fill="#5d6b64">◀ target</text><line x1="${f1(sx(F.gs))}" y1="${TY-6}" x2="${f1(sx(F.gs))}" y2="${TY+6}" stroke="#ffe27a" stroke-width="3" stroke-linecap="round"/>`+(F.s!=null?`<circle cx="${f1(PX)}" cy="${TY}" r="4.5" fill="#ff9f45"/>`:'')}
       g+=`<text x="12" y="18" font-size="11" font-weight="700" fill="#6cb8ff">HANDS</text><text x="190" y="18" font-size="11" font-weight="700" fill="#ff9f45">HIPS</text>`;
       g+=`<circle cx="${HX}" cy="${HY}" r="${HL}" fill="none" stroke="#24312b" stroke-width="2"/><circle cx="${PX}" cy="${PY}" r="${PL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
       // faded path of the whole swing so far
@@ -1368,8 +1376,9 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
       if(F.h!=null){const q=hp(F.h);g+=`<line x1="${HX}" y1="${HY}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#6cb8ff" stroke-width="5" stroke-linecap="round"/><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="7" fill="#f2f5f3" stroke="#6cb8ff" stroke-width="3"/>`;dH=Math.round(F.h-F.gh)}
       if(F.p!=null){const q=pp(F.p);g+=`<line x1="${f1(2*PX-q[0])}" y1="${f1(2*PY-q[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="#ff9f45" stroke-width="7" stroke-linecap="round"/>`;dP=Math.round(F.p-F.gp)}
       const sg=v=>typeof v==='number'?(v>0?'+':'')+v+'°':v,tone=(v,t)=>typeof v!=='number'?'#a3b0a8':Math.abs(v)<=t?'#c8f25a':'#ff9f45';
-      g+=`<text x="${HX}" y="128" text-anchor="middle" font-size="12" fill="${tone(dH,15)}">${sg(dH)} vs guide</text><text x="${PX}" y="146" text-anchor="middle" font-size="12" fill="${tone(dP,TOL)}">${sg(dP)} vs guide</text>`;
-      g+=`<text x="12" y="166" font-size="12" fill="#a3b0a8">Swing ${ri+1} · ${scores[ri]} pts · ${PHN[F.ph]||''} · ${F.t.toFixed(2)} s</text></g>`;svg.innerHTML=g;
+      const dS=F.s!=null&&F.gs!=null?Math.round(F.s-F.gs):null;
+      g+=`<text x="${HX}" y="128" text-anchor="middle" font-size="12" fill="${tone(dH,15)}">${sg(dH)} vs guide</text><text x="${PX0}" y="156" text-anchor="middle" font-size="12" fill="${tone(dP,TOL)}">${sg(dP)} turn${dS!=null?`<tspan fill="${Math.abs(dS)<=STOL?'#c8f25a':'#ff9f45'}"> · ${dS>0?'+':''}${dS} cm shift</tspan>`:''}</text>`;
+      g+=`<text x="12" y="184" font-size="12" fill="#a3b0a8">Swing ${ri+1} · ${scores[ri]} pts · ${PHN[F.ph]||''} · ${F.t.toFixed(2)} s</text></g>`;svg.innerHTML=g;
       const sl=$('rvSl');if(sl&&document.activeElement!==sl)sl.value=Math.round(pos*1000)};
     const stop=()=>{cancelAnimationFrame(raf2);raf2=0;const b=$('rvPlay');if(b){b.textContent='▶';b.setAttribute('aria-label','Play')}};
     const play=()=>{if(raf2){stop();return}const fr=reps[ri].fr,dur=Math.max(.5,fr[fr.length-1].t-fr[0].t)*2.5;if(pos>=1)pos=0;last=performance.now();const b=$('rvPlay');b.textContent='❚❚';b.setAttribute('aria-label','Pause');
@@ -1379,43 +1388,51 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
     $('rvSl').oninput=e=>{stop();pos=+e.target.value/1000;show()};$('rvPlay').onclick=play;pick(ri);return{stop,pick,show,_set:v=>{pos=v;show()}}}
   function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
   function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
-  function newBase(){prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();say('Ready. Swing when you like','#a3b0a8')}
+  function newBase(){shTop=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();say('Ready. Swing when you like','#a3b0a8')}
   function tick(){raf=requestAnimationFrame(tick);if(!$('lvSvg')){stop();return}const now=performance.now();G=RH.tick(now);
     if(src==='cam'){if(!CAM.on||CAM.h==null||now-CAM.seen>600){draw(null);return}
-      if(CAM.quiet(now)&&(ph==='wait'||ph==='done'||!camBase)){if(!stillSince)stillSince=now;if(now-stillSince>800&&(!camBase||ph!=='addr')){camBase={h:CAM.h,p:CAM.p};newBase()}}else stillSince=0;
-      if(!camBase){draw(null);return}return judge(CAM.h-camBase.h,CAM.p-camBase.p)}
+      if(CAM.quiet(now)&&(ph==='wait'||ph==='done'||!camBase)){if(!stillSince)stillSince=now;if(now-stillSince>800&&(!camBase||ph!=='addr')){camBase={h:CAM.h,p:CAM.p,s:CAM.s};newBase()}}else stillSince=0;
+      if(!camBase){draw(null);return}return judge(CAM.h-camBase.h,CAM.p-camBase.p,CAM.s!=null&&camBase.s!=null?CAM.s-camBase.s:null)}
     const h=byRole('hand'),b=byRole('belt');
     if(!h||!b||h.status!=='on'||b.status!=='on'){draw(null);return}
     const lh=latest(h),lb=latest(b);if(!lh||!lb){draw(null);return}
     // address: both sensors still for 0.8 s sets the zero for both dials
     const quiet=still(h,800,now)&&still(b,800,now);
-    if(quiet&&(ph==='wait'||ph==='done'||!base)){if(!stillSince)stillSince=now;if(now-stillSince>800&&(!base||ph!=='addr')){base={h:lh.q,b:lb.q};newBase()}}else stillSince=0;
+    if(quiet&&(ph==='wait'||ph==='done'||!base)){if(!stillSince)stillSince=now;if(now-stillSince>800&&(!base||ph!=='addr')){base={h:lh.q,b:lb.q};newBase();const ux=qrot(lb.q,[1,0,0]),un=Math.hypot(ux[0],ux[1])||1;SH={u:[ux[0]/un,ux[1]/un],v:0,x:0,bias:0,lt:lb.t}}}else stillSince=0;
     if(!base){draw(null);return}
     const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
-    judge(twistZ(qmul(lh.q,qconj(base.h))),twistZ(qmul(lb.q,qconj(base.b))))}
-  function judge(h0,p0){const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
+    if(SH){for(let i=Math.max(0,b.buf.length-60);i<b.buf.length;i++){const sm=b.buf[i];if(sm.t<=SH.lt)continue;const dt=clamp((sm.t-SH.lt)/1000,0,.05);SH.lt=sm.t;
+        const w=qrot(sm.q,sm.acc),a0=(w[0]*SH.u[0]+w[1]*SH.u[1])*9.81;if(quiet)SH.bias+=.05*(a0-SH.bias);const a=a0-SH.bias;SH.v=(SH.v+a*dt)*(1-dt/2.5);SH.x=(SH.x+SH.v*dt)*(1-dt/6)}
+      if(quiet){SH.v=0;SH.x*=.9}}
+    judge(twistZ(qmul(lh.q,qconj(base.h))),twistZ(qmul(lb.q,qconj(base.b))),SH?SH.x*100:null)}
+  function judge(h0,p0,s0){const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
     let hand=unw(h0,prevH),hip=unw(p0,prevP);prevH=hand;prevP=hip;
     if(!sg&&Math.abs(hand)>30)sg=Math.sign(hand);const k=sg||1;hand*=k;
     // the camera's hip direction is learned on the first big turn; the sensors share the hand's direction
-    if(src==='cam'){if(!sgP&&hand>60&&Math.abs(hip)>8)sgP=Math.sign(hip);hip*=sgP||1}else hip*=k;const EARLY=src==='cam'?12:8;
+    if(src==='cam'){if(!sgP&&hand>60&&Math.abs(hip)>8)sgP=Math.sign(hip);hip*=sgP||1}else hip*=k;const EARLY=src==='cam'?12:8;let shift=s0==null?null:s0*(sgS||1);
     if(ph==='addr'&&hand>12){ph='back';}
     if(ph==='back'){if(hand<8&&Math.abs(hip)>EARLY&&(src!=='cam'||sgP?hip>EARLY:true)&&!checks.early){checks.early=1;chip('s','Hips first','#ff6b6b');say('✕ Hips moved first','#ff6b6b',[220,.25,'square'])}
       if(hand>=25&&!checks.take){checks.take=1;if(!checks.early){chip('s','Hands first','#c8f25a');say('✓ Hands started it','#c8f25a',[880,.1])}}
-      if(hand>hTop){hTop=hand;hipTop=Math.max(hipTop,hip)}else if(hand<hTop-15&&hTop>60){ph='down';
+      if(hand>hTop){hTop=hand;hipTop=Math.max(hipTop,hip);if(s0!=null)shTop=s0}else if(hand<hTop-15&&hTop>60){ph='down';
         const ht=Math.round(hipTop);if(hipTop<35){chip('t',`Short · ${ht}°`,'#ff9f45');say(`! Turn the hips more · ${ht}°`,'#ff9f45',[330,.2])}else if(hipTop>58){chip('t',`Too much · ${ht}°`,'#ff9f45');say(`! Too much hip turn · ${ht}°`,'#ff9f45',[330,.2])}else{chip('t',`Good · ${ht}°`,'#c8f25a');say(`✓ Good turn · hips ${ht}°`,'#c8f25a',[880,.1])}}}
     if(ph==='down'&&!checks.lead&&hand<hTop*.6){checks.lead=1;const want=idealHip(hand,true);if(hip>want+TOL*1.5){chip('d','Arms led','#ff6b6b');say('✕ Hips late · arms are leading','#ff6b6b',[220,.25,'square'])}else{chip('d','Hips led','#c8f25a');say('✓ Hips led the way down','#c8f25a',[1100,.12])}}
-    if(ph==='down'&&hand<-40)ph='done';
+    if(ph==='down'&&hand<-40){ph='done';if(!sgS&&s0!=null&&Math.abs(s0-shTop)>3){sgS=Math.sign(s0-shTop);shift=s0*sgS}}
     if(ph!=='addr'){trailH.push(hand);trailP.push(hip);if(trailH.length>30){trailH.shift();trailP.shift()}}
-    cur={hand,hip,t:performance.now()};draw({hand,hip,down:ph==='down'||ph==='done'})}
+    cur={hand,hip,shift,t:performance.now()};draw({hand,hip,shift,down:ph==='down'||ph==='done'})}
   function draw(v){const svg=$('lvSvg');if(!svg)return;const f1=n=>n.toFixed(1);let g='<g font-family="Inter,sans-serif">';
-    const W=320,H=350,fl=performance.now()-flash<350?flashC:null;
+    const W=320,H=372,fl=performance.now()-flash<350?flashC:null;
     g+=`<rect width="${W}" height="${H}" rx="16" fill="#0f1613"/>`+(fl?`<rect width="${W}" height="${H}" rx="16" fill="${fl}" opacity=".16"/>`:'');
     // hands: pendulum hanging from 6 o'clock, swings up to the left in the backswing
     const HX=160,HY=112,HL=86,hp=a=>[HX-Math.sin(a*Rr)*HL,HY+Math.cos(a*Rr)*HL];
     g+=`<text x="16" y="24" font-size="13" font-weight="700" fill="#6cb8ff">HANDS</text><circle cx="${HX}" cy="${HY}" r="${HL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
     for(const a of[0,90,150,-90]){const q=hp(a),q2=[HX-Math.sin(a*Rr)*(HL-8),HY+Math.cos(a*Rr)*(HL-8)];g+=`<line x1="${f1(q[0])}" y1="${f1(q[1])}" x2="${f1(q2[0])}" y2="${f1(q2[1])}" stroke="#3a4842" stroke-width="2"/>`}
     // hips: pointer from 9 o'clock, seen from above, turns clockwise in the backswing
-    const PX=160,PY=284,PL=54,pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
+    // hips: the whole dial slides along a track under it with the sideways shift (target to the left)
+    const PX0=160,sx=c=>PX0-clamp(c,-20,20)*SK,PX=v&&v.shift!=null?sx(v.shift):PX0,PY=284,PL=54,pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
+    {const ws=v?(G?G.sh:idealShift(Math.max(0,v.hand),v.down)):G?G.sh:null,TY=PY+PL+16;
+      if(ws!=null||(v&&v.shift!=null)){g+=`<line x1="${PX0-52}" y1="${TY}" x2="${PX0+52}" y2="${TY}" stroke="#24312b" stroke-width="4" stroke-linecap="round"/><text x="${PX0-60}" y="${TY+4}" text-anchor="end" font-size="11" fill="#5d6b64">◀ target</text>`;
+        if(ws!=null)g+=`<line x1="${f1(sx(ws))}" y1="${TY-7}" x2="${f1(sx(ws))}" y2="${TY+7}" stroke="#ffe27a" stroke-width="3" stroke-linecap="round"/>`;
+        if(v&&v.shift!=null){const ok2=ws==null||Math.abs(v.shift-ws)<=STOL;g+=`<circle cx="${f1(PX)}" cy="${TY}" r="5" fill="${ok2?'#c8f25a':'#ff9f45'}"/><text x="${PX0+60}" y="${TY+4}" font-size="11" fill="${ok2?'#c8f25a':'#ff9f45'}">${v.shift>=0?'+':''}${Math.round(v.shift)} cm</text>`}}}
     g+=`<text x="16" y="${PY-56}" font-size="13" font-weight="700" fill="#ff9f45">HIPS</text><circle cx="${PX}" cy="${PY}" r="${PL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
     if(G){const gh=hp(G.hand),gp=pp(G.hip);g+=`<line x1="${HX}" y1="${HY}" x2="${f1(gh[0])}" y2="${f1(gh[1])}" stroke="#ffe27a" stroke-opacity=".8" stroke-width="12" stroke-linecap="round"/><circle cx="${f1(gh[0])}" cy="${f1(gh[1])}" r="15" fill="none" stroke="#ffe27a" stroke-width="3"/>`;
       if(!v)g+=`<line x1="${PX}" y1="${PY}" x2="${f1(gp[0])}" y2="${f1(gp[1])}" stroke="#ffe27a" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/>`;
@@ -1435,7 +1452,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
     $('lvSvg').innerHTML=g+'</g>'}
   function open(el){if(el.querySelector('#lvSvg')){if(!raf)raf=requestAnimationFrame(tick);return}audioOn();const sim=S.source==='sim';
     el.innerHTML=`<div class="m3row" role="group" aria-label="Driven by" style="margin-bottom:8px"><button data-lvs="sens">📡 Sensors</button><button data-lvs="cam">📷 Camera</button></div>
-      <div class="card" style="padding:0;overflow:hidden;position:relative"><video id="lvV" playsinline muted hidden style="position:absolute;right:10px;top:34px;width:72px;height:96px;object-fit:cover;border-radius:10px;transform:scaleX(-1);opacity:.85"></video><svg id="lvSvg" viewBox="0 0 320 350" role="img" aria-label="Live dials: your hands as a pendulum from 6 o'clock and your hips seen from above from 9 o'clock, with the ideal hip turn as a yellow dashed line"></svg></div>
+      <div class="card" style="padding:0;overflow:hidden;position:relative"><video id="lvV" playsinline muted hidden style="position:absolute;right:10px;top:34px;width:72px;height:96px;object-fit:cover;border-radius:10px;transform:scaleX(-1);opacity:.85"></video><svg id="lvSvg" viewBox="0 0 320 372" role="img" aria-label="Live dials: your hands as a pendulum from 6 o'clock and your hips seen from above from 9 o'clock, with the ideal hip turn as a yellow dashed line"></svg></div>
       <div id="lvMsg" style="text-align:center;font:700 20px/1.2 'Space Grotesk',sans-serif;min-height:26px;margin:12px 0 4px;color:#a3b0a8">${needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors'}</div>
       <div class="lvchips"><div id="lvC_s"><span>Start</span><b>–</b></div><div id="lvC_t"><span>Hip turn</span><b>–</b></div><div id="lvC_d"><span>Down</span><b>–</b></div></div>
       <div class="lbl" style="text-align:center;font-size:13px">Yellow = where your hips should be for your hand position. Green: on track. Red: hips ahead. Orange: hips behind.</div>
@@ -1445,7 +1462,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null;
     const sb=null;$('lvRh').onclick=()=>{VOICE.unlock();RH.on?RH.stop():RH.start()};
     const syncP=()=>el.querySelectorAll('[data-lvp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lvp===pace));el.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{pace=+b.dataset.lvp;syncP();if(RH.on){RH.on=false;RH.start()}});syncP();
     const syncS=()=>{el.querySelectorAll('[data-lvs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lvs===src));if(sb)sb.hidden=src==='cam'};
-    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;camBase=null;sg=0;sgP=0;chip();
+    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;camBase=null;SH=null;sg=0;sgP=0;sgS=0;chip();
       if(src==='cam'){$('lvMsg').textContent='Starting the camera…';try{await CAM.start();$('lvMsg').textContent='Stand face-on, whole body in view. Hold still at address';$('lvMsg').style.color='#a3b0a8'}catch(e){CAM.stop();$('lvMsg').textContent=e&&e.name==='NotAllowedError'?'Camera access was refused.':(e&&e.message||'The camera couldn’t start.');$('lvMsg').style.color='#ff9f45'}}
       else{CAM.stop();$('lvMsg').textContent=needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors';$('lvMsg').style.color='#a3b0a8'}});syncS();$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};
     if(S.mode!=='seq')setMode('seq');ph='wait';base=null;sg=0;stop();raf=requestAnimationFrame(tick)}
