@@ -210,6 +210,7 @@ h2.big{font:700 22px/1.2 'Space Grotesk',sans-serif;margin-top:4px}
 #rpFig text{paint-order:stroke;stroke:rgba(10,24,14,.9);stroke-width:3.5px;stroke-linejoin:round}
 #tt-svg,#rpFig{border-radius:18px;overflow:hidden}
 #rpFig [fill="#a3b0a8"],#rpFig [fill="#7d8a83"]{fill:#fff}
+.lvchips{display:flex;gap:6px;margin:4px 0 10px}.lvchips div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center;background:#121a16}.lvchips span{display:block;font-size:11px;color:#a3b0a8;text-transform:uppercase;letter-spacing:.5px}.lvchips b{font:700 14px 'Space Grotesk',sans-serif}
 .csins{margin-top:8px;font-size:14px;color:#cfd6d2;background:#151e1a;border-radius:12px;padding:10px 12px}.cssw em{font-style:normal;color:#f2f5f3;font-weight:600;margin-right:8px}
 .csrows{display:flex;flex-direction:column;gap:6px;margin-top:12px}.csrow{display:grid;grid-template-columns:1fr auto;align-items:baseline;background:#151e1a;border-radius:12px;padding:8px 12px}.csrow b{font:700 18px 'Space Grotesk',sans-serif}.csrow small{grid-column:1/3;color:#a3b0a8;font-size:12px}
 .cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#121a16;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #c8f25a}.cssw b{width:18px;color:#a3b0a8}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.cssw small{margin-left:auto;color:#7d8b84;font-size:11px}
@@ -312,6 +313,7 @@ h2.big{font:700 22px/1.2 'Space Grotesk',sans-serif;margin-top:4px}
   <div id="pg-practice" class="pg" hidden><section id="practice" class="pg"></section></div>
   <div id="pg-progress" class="pg" hidden><section id="progress" class="pg"></section></div>
   <div id="pg-range" class="pg" hidden><section id="range" class="pg"></section></div>
+  <div id="pg-live" class="pg" hidden><section id="livec"></section></div>
   <div id="pg-m3d" class="pg" hidden><section id="m3d" class="pg"></section></div>
   <div id="pg-play" class="pg" hidden><section id="play" class="pg" style="display:flex;flex-direction:column;gap:12px"></section></div>
   <div id="park" hidden><section class="card live" id="live" aria-live="polite"></section>
@@ -664,7 +666,7 @@ function sensStatus(){const on=S.sensors.filter(s=>s.status==='on').length,need=
   const synced=S.source==='sim'?S.sync.at>0:S.sync.at>0||on<2;
   if(S.tab!=='progress'&&!(S.tab==='practice'&&S.pr.link==='tempo')&&need<2)return['r',on?`${on} on · move one`:'No sensors'];
   if(!synced)return['a',`${on} on · sync`];return['g',`${on} on · synced`]}
-function renderHead(){const m=MODES[S.mode],L=LINK[S.pr.link],T={today:['Today','Your swing chain'],replay:[m.title,m.sub+(S.results[S.mode]?` · swing ${S.results[S.mode].no}`:'')],practice:S.pr.link==='tempo'?['Tempo trainer','Practice · swing to the sound']:[L.drill,'Practice · '+L.name],progress:['Progress','Does it hold up?'],m3d:['See it in 3D','A real swing, from any angle'],range:['Range data','Ball flight from your launch monitor'],play:window.PLAY?PLAY.title():['Play','On the course']}[S.tab];
+function renderHead(){const m=MODES[S.mode],L=LINK[S.pr.link],T={today:['Today','Your swing chain'],replay:[m.title,m.sub+(S.results[S.mode]?` · swing ${S.results[S.mode].no}`:'')],practice:S.pr.link==='tempo'?['Tempo trainer','Practice · swing to the sound']:[L.drill,'Practice · '+L.name],progress:['Progress','Does it hold up?'],m3d:['See it in 3D','A real swing, from any angle'],live:['Live hands & hips','Sensors · belt + lead hand'],range:['Range data','Ball flight from your launch monitor'],play:window.PLAY?PLAY.title():['Play','On the course']}[S.tab];
   if(S.tab==='today'){T[0]='Your swing';T[1]=S.count?`Swing ${S.count}`:''}if(S.tab==='practice'&&S.pr.link!=='tempo'){T[0]='Training';T[1]=LINK[S.pr.link].name}if(S.tab==='replay'){T[1]='All the numbers'}
   $('title').textContent=T[0];$('subline').textContent=T[1];$('backBtn').hidden=S.tab==='today';
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===S.tab));document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode));
@@ -1002,7 +1004,7 @@ function renderToday(){
    ${sel.mode!=='video'?`<button class="btn big" id="goPr" style="min-height:52px">Train this with sensors</button>`:''}
    <div id="lvT"></div>
    ${last?`<div class="card"><div class="lbl">Ball went</div><div class="ball" role="group" aria-label="Ball flight">${['Hook','Draw','Straight','Fade','Slice'].map(x=>`<button data-bc="${x}" aria-pressed="${B.curve===x}">${x}</button>`).join('')}</div></div>`:''}
-   <div class="more2">${store.get('capsess',[]).length?'<button id="lastSess">Last session</button>':''}<button data-go="tempo">Tempo trainer</button><button data-go="progress">Progress</button><button data-go="replay">All the numbers</button></div>`;
+   <div class="more2"><button data-go="live">Live hands &amp; hips</button>${store.get('capsess',[]).length?'<button id="lastSess">Last session</button>':''}<button data-go="tempo">Tempo trainer</button><button data-go="progress">Progress</button><button data-go="replay">All the numbers</button></div>`;
   if(src==='video')videoHeroInit(sel);else if(r&&sel.mode==='seq'){seqHeroInit(r);const fg=$('rpFig');if(fg)fg.onclick=()=>$('rpPlay').click()}
   $('vidBtn').onclick=()=>{VOICE.unlock();$('vidIn').click()};$('rgBtn').onclick=()=>{VOICE.unlock();go('range')};$('go3d').onclick=()=>{M3D.setFault(sel.id);go('m3d')};$('goPlay').onclick=()=>go('play');$('capBtn').onclick=()=>{VOICE.unlock();openCapture()};
   if($('goPr'))$('goPr').onclick=()=>{audioOn();if(S.pr.link!==sel.id){S.pr.link=sel.id;S.pr.rung=0}S.prRun={on:true,res:[]};S.prMsg='';S.prReveal=false;store.set('pr',S.pr);go('practice')};
@@ -1289,6 +1291,68 @@ const M3D=(()=>{let T=null,R,scene,cam,raf=0,root=null,mx=null,ring,ground,clk=0
     t.innerHTML=youD?`Your video (${esc(youD.V.name||'video')}) plays next to the ideal swing. The two are lined up at the top and at impact. Your tempo: ${youD.V.back.toFixed(2)} s back, ${youD.V.dsw.toFixed(2)} s down.`:'Analyse a swing video and your own swing appears here next to the ideal one.'}
   return{open,stop,attach,_dur:()=>DUR,setFault:f=>{fid=f},_seek:t=>{clk=t;playing=false;hold=0;keyDone=true},_t:k=>keyT(k),_ph:()=>PH,_you:()=>youD&&youD.dbg,_cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;view='free'}}})();
 function renderM3D(){M3D.open($('m3d'))}
+/* ============ live hands & hips: two dials driven by the sensors in real time ============ */
+const LIVE=(()=>{let raf=0,base=null,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
+  const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
+  // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
+  const idealHip=(hand,down)=>{if(!down)return 45*ease((hand/150-.2)/.8);const p=1+(150-hand)/150;return Math.max(-40,45-85*(p-1))};
+  const latest=s=>s&&s.buf.length?s.buf[s.buf.length-1]:null;
+  function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
+  function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
+  function tick(){raf=requestAnimationFrame(tick);if(!$('lvSvg')){stop();return}const h=byRole('hand'),b=byRole('belt'),now=performance.now();
+    if(!h||!b||h.status!=='on'||b.status!=='on'){draw(null);return}
+    const lh=latest(h),lb=latest(b);if(!lh||!lb){draw(null);return}
+    // address: both sensors still for 0.8 s sets the zero for both dials
+    const quiet=still(h,800,now)&&still(b,800,now);
+    if(quiet&&(ph==='wait'||ph==='done'||!base)){if(!stillSince)stillSince=now;if(now-stillSince>800&&(!base||ph!=='addr')){base={h:lh.q,b:lb.q};prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();say('Ready. Swing when you like','#a3b0a8')}}else stillSince=0;
+    if(!base){draw(null);return}
+    const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
+    let hand=unw(twistZ(qmul(lh.q,qconj(base.h))),prevH),hip=unw(twistZ(qmul(lb.q,qconj(base.b))),prevP);prevH=hand;prevP=hip;
+    if(!sg&&Math.abs(hand)>30)sg=Math.sign(hand);const k=sg||1;hand*=k;hip*=k;
+    if(ph==='addr'&&hand>12){ph='back';}
+    if(ph==='back'){if(hand<8&&hip>8&&!checks.early){checks.early=1;chip('s','Hips first','#ff6b6b');say('✕ Hips moved first','#ff6b6b',[220,.25,'square'])}
+      if(hand>=25&&!checks.take){checks.take=1;if(!checks.early){chip('s','Hands first','#c8f25a');say('✓ Hands started it','#c8f25a',[880,.1])}}
+      if(hand>hTop){hTop=hand;hipTop=Math.max(hipTop,hip)}else if(hand<hTop-15&&hTop>60){ph='down';
+        const ht=Math.round(hipTop);if(hipTop<35){chip('t',`Short · ${ht}°`,'#ff9f45');say(`! Turn the hips more · ${ht}°`,'#ff9f45',[330,.2])}else if(hipTop>58){chip('t',`Too much · ${ht}°`,'#ff9f45');say(`! Too much hip turn · ${ht}°`,'#ff9f45',[330,.2])}else{chip('t',`Good · ${ht}°`,'#c8f25a');say(`✓ Good turn · hips ${ht}°`,'#c8f25a',[880,.1])}}}
+    if(ph==='down'&&!checks.lead&&hand<hTop*.6){checks.lead=1;const want=idealHip(hand,true);if(hip>want+TOL*1.5){chip('d','Arms led','#ff6b6b');say('✕ Hips late · arms are leading','#ff6b6b',[220,.25,'square'])}else{chip('d','Hips led','#c8f25a');say('✓ Hips led the way down','#c8f25a',[1100,.12])}}
+    if(ph==='down'&&hand<-40)ph='done';
+    if(ph!=='addr'){trailH.push(hand);trailP.push(hip);if(trailH.length>30){trailH.shift();trailP.shift()}}
+    draw({hand,hip,down:ph==='down'||ph==='done'})}
+  function draw(v){const svg=$('lvSvg');if(!svg)return;const f1=n=>n.toFixed(1);let g='<g font-family="Inter,sans-serif">';
+    const W=320,H=350,fl=performance.now()-flash<350?flashC:null;
+    g+=`<rect width="${W}" height="${H}" rx="16" fill="#0f1613"/>`+(fl?`<rect width="${W}" height="${H}" rx="16" fill="${fl}" opacity=".16"/>`:'');
+    // hands: pendulum hanging from 6 o'clock, swings up to the left in the backswing
+    const HX=160,HY=112,HL=86,hp=a=>[HX-Math.sin(a*Rr)*HL,HY+Math.cos(a*Rr)*HL];
+    g+=`<text x="16" y="24" font-size="13" font-weight="700" fill="#6cb8ff">HANDS</text><circle cx="${HX}" cy="${HY}" r="${HL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
+    for(const a of[0,90,150,-90]){const q=hp(a),q2=[HX-Math.sin(a*Rr)*(HL-8),HY+Math.cos(a*Rr)*(HL-8)];g+=`<line x1="${f1(q[0])}" y1="${f1(q[1])}" x2="${f1(q2[0])}" y2="${f1(q2[1])}" stroke="#3a4842" stroke-width="2"/>`}
+    // hips: pointer from 9 o'clock, seen from above, turns clockwise in the backswing
+    const PX=160,PY=284,PL=54,pp=a=>[PX-Math.cos(a*Rr)*PL,PY-Math.sin(a*Rr)*PL];
+    g+=`<text x="16" y="${PY-56}" font-size="13" font-weight="700" fill="#ff9f45">HIPS</text><circle cx="${PX}" cy="${PY}" r="${PL}" fill="none" stroke="#24312b" stroke-width="2"/>`;
+    if(!v){g+=`<line x1="${HX}" y1="${HY}" x2="${HX}" y2="${HY+HL}" stroke="#6cb8ff" stroke-opacity=".3" stroke-width="7" stroke-linecap="round"/><line x1="${PX}" y1="${PY}" x2="${PX-PL}" y2="${PY}" stroke="#ff9f45" stroke-opacity=".3" stroke-width="9" stroke-linecap="round"/>`;
+      $('lvSvg').innerHTML=g+'</g>';return}
+    const want=idealHip(Math.max(0,v.hand),v.down),diff=v.hip-want,ok=Math.abs(diff)<=TOL,col=ok?'#c8f25a':diff>0?'#ff6b6b':'#ff9f45';
+    // target band and ghost on the hip dial
+    const a0=want-TOL,a1=want+TOL,b0=pp(a0),b1=pp(a1);g+=`<path d="M${PX} ${PY} L${f1(b0[0])} ${f1(b0[1])} A${PL} ${PL} 0 0 1 ${f1(b1[0])} ${f1(b1[1])}Z" fill="#ffe27a" opacity=".16"/>`;
+    const gw=pp(want);g+=`<line x1="${PX}" y1="${PY}" x2="${f1(gw[0])}" y2="${f1(gw[1])}" stroke="#ffe27a" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/>`;
+    // trails
+    if(trailH.length>1){let d='';trailH.forEach((a,i)=>{const q=hp(a);d+=(i?'L':'M')+f1(q[0])+' '+f1(q[1])});g+=`<path d="${d}" fill="none" stroke="#6cb8ff" stroke-opacity=".35" stroke-width="3"/>`}
+    const hh=hp(v.hand);g+=`<line x1="${HX}" y1="${HY}" x2="${f1(hh[0])}" y2="${f1(hh[1])}" stroke="#6cb8ff" stroke-width="7" stroke-linecap="round"/><circle cx="${f1(hh[0])}" cy="${f1(hh[1])}" r="11" fill="#f2f5f3" stroke="#6cb8ff" stroke-width="3"/><circle cx="${HX}" cy="${HY}" r="6" fill="#6cb8ff"/>`;
+    const q=pp(v.hip),q2=pp(v.hip+180);g+=`<line x1="${f1(q2[0])}" y1="${f1(q2[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" stroke="${col}" stroke-width="9" stroke-linecap="round"/><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="7" fill="${col}"/>`;
+    g+=`<text x="304" y="24" text-anchor="end" font-size="20" font-weight="700" fill="#6cb8ff" font-family="'Space Grotesk',sans-serif">${Math.round(v.hand)}°</text>`;
+    g+=`<text x="304" y="${PY-56}" text-anchor="end" font-size="20" font-weight="700" fill="${col}" font-family="'Space Grotesk',sans-serif">${Math.round(v.hip)}°</text><text x="304" y="${PY-38}" text-anchor="end" font-size="11" fill="#ffe27a">ideal ${Math.round(want)}°</text>`;
+    $('lvSvg').innerHTML=g+'</g>'}
+  function open(el){if(el.querySelector('#lvSvg')){if(!raf)raf=requestAnimationFrame(tick);return}audioOn();const sim=S.source==='sim';
+    el.innerHTML=`<div class="card" style="padding:0;overflow:hidden"><svg id="lvSvg" viewBox="0 0 320 350" role="img" aria-label="Live dials: your hands as a pendulum from 6 o'clock and your hips seen from above from 9 o'clock, with the ideal hip turn as a yellow dashed line"></svg></div>
+      <div id="lvMsg" style="text-align:center;font:700 20px/1.2 'Space Grotesk',sans-serif;min-height:26px;margin:12px 0 4px;color:#a3b0a8">${needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors'}</div>
+      <div class="lvchips"><div id="lvC_s"><span>Start</span><b>–</b></div><div id="lvC_t"><span>Hip turn</span><b>–</b></div><div id="lvC_d"><span>Down</span><b>–</b></div></div>
+      <div class="lbl" style="text-align:center;font-size:13px">Yellow = where your hips should be for your hand position. Green: on track. Red: hips ahead. Orange: hips behind.</div>
+      <div class="btns" style="margin-top:12px">${sim?'<button class="btn pri big" id="lvSim" style="flex:1">Simulate a swing</button>':''}<button class="btn tog" id="lvVoice">Voice</button></div>
+      <div class="lbl" style="font-size:12px;margin-top:10px">Belt sensor at the buckle, hand sensor on the back of the lead hand. Hold still for a second at address, then swing. Each swing you get three calls: who started it, how far the hips turned, and whether they led the way down.</div>`;
+    const sb=$('lvSim');if(sb)sb.onclick=()=>{audioOn();simSwing()};$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};
+    if(S.mode!=='seq')setMode('seq');ph='wait';base=null;sg=0;stop();raf=requestAnimationFrame(tick)}
+  function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
+  return{open,stop}})();
+window.__LIVE=LIVE;
 window.__M3D=M3D;window.__TT=TT;
 /* ============ video analysis (on device) ============ */
 const VDB={open(){return new Promise((res,rej)=>{const q=indexedDB.open('gs-video',1);q.onupgradeneeded=()=>q.result.createObjectStore('v');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
@@ -1602,7 +1666,7 @@ function renderDrill(){const m=S.mode,d=DRILL[m],el=$('drill');
 function renderFoot(){$('foot').textContent=S.tab==='play'?'Scores and shots are kept on this phone only.':S.tab==='range'?'Numbers read from your screenshots. Kept on this phone only.':S.tab==='practice'&&S.pr.link==='tempo'?'No sensors needed to practise. "My swing" uses the tempo of your latest measured swing.':S.tab==='progress'?'Kept on this phone only.':S.source==='sim'?`Simulated sensors. Swing quality is set in Sensors. Angles are relative to your own address.`:`Real sensors at about 100 Hz each. Angles are relative to your own address.`}
 function place(id){const el=$(id);if(el)el.appendChild($('live'))}
 function renderAll(){const pk=$('park');pk.appendChild($('live'));pk.appendChild($('tempo'));if(VEL){VEL.pause();pk.appendChild(VEL)}
-  ['today','replay','practice','progress','range','m3d','play'].forEach(t=>$('pg-'+t).hidden=S.tab!==t);if(S.tab!=='m3d'&&!(S.tab==='practice'&&S.pr.link==='tempo'))M3D.stop();
+  ['today','replay','practice','progress','range','m3d','play','live'].forEach(t=>$('pg-'+t).hidden=S.tab!==t);if(S.tab!=='live')LIVE.stop();if(S.tab!=='m3d'&&!(S.tab==='practice'&&S.pr.link==='tempo'))M3D.stop();
   if(!(S.tab==='practice'&&S.pr.link==='tempo'))TT.leave();
   if(S.tab==='today'){const f=focusLink();if(f)setMode(f.mode,true)}
   if(S.tab==='practice'&&S.pr.link!=='tempo')setMode(LINK[S.pr.link].mode,true);
@@ -1613,6 +1677,7 @@ function renderAll(){const pk=$('park');pk.appendChild($('live'));pk.appendChild
   else if(S.tab==='practice'){renderPractice();if(S.pr.link==='tempo'){$('tpP').appendChild($('tempo'));TT.enter()}else{place('lvP');renderLive()}}
   else if(S.tab==='range')renderRange();
   else if(S.tab==='m3d')renderM3D();
+  else if(S.tab==='live')LIVE.open($('livec'));
   else if(S.tab==='play'){if(window.PLAY)PLAY.enter($('play'))}
   else renderProgress();
   renderFoot();if(!$('scrim').hidden)renderSheet()}
