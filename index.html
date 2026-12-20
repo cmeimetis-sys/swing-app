@@ -213,7 +213,7 @@ h2.big{font:700 22px/1.2 'Plus Jakarta Sans',sans-serif;margin-top:4px}
 .lvchips{display:flex;gap:6px;margin:4px 0 10px}.lvchips div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center;background:#F3F5F7}.lvchips span{display:block;font-size:11px;color:#6E746B;text-transform:uppercase;letter-spacing:.5px}.lvchips b{font:700 14px 'Plus Jakarta Sans',sans-serif}
 .csins{margin-top:8px;font-size:14px;color:#4A5560;background:#F3F5F7;border-radius:12px;padding:10px 12px}.cssw em{font-style:normal;color:#13241B;font-weight:600;margin-right:8px}
 .csrows{display:flex;flex-direction:column;gap:6px;margin-top:12px}.csrow{display:grid;grid-template-columns:1fr auto;align-items:baseline;background:#F3F5F7;border-radius:12px;padding:8px 12px}.csrow b{font:700 18px 'Plus Jakarta Sans',sans-serif}.csrow small{grid-column:1/3;color:#6E746B;font-size:12px}
-.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
+.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.strk{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F5F7;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px}.strk span{color:#6E746B}.strk b{font-weight:700;text-align:right}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
 .cap{position:fixed;inset:0;z-index:31;background:#000;display:flex;flex-direction:column}
 .cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .capguide{position:absolute;left:22%;right:22%;top:12%;bottom:16%;border:2px dashed rgba(255,255,255,.35);border-radius:28px;pointer-events:none}
@@ -1101,6 +1101,7 @@ function renderStory(){const el=$('story');if(!el)return;const S_=swingScore(),f
   el.innerHTML=`<div class="story"><div class="eyb">${S.count?`Swing ${S.count} · `:''}${when}</div>
     ${S_.total!=null?`<div class="hd"><div class="sc" style="color:#13241B">${S_.total}</div><div style="padding-bottom:8px"><div class="vw" style="color:${col(S_.total)}">${word(S_.total)}</div><div class="vs">Swing score out of 100</div></div></div>
     <div class="mbars">${S_.parts.map(p=>{const n=p.v==null?0:Math.round(p.v/10);return`<button class="mbar" data-sp="${p.go}" ${p.v==null?'style="opacity:.45"':''}><span>${p.n}</span><span class="sg">${Array.from({length:10},(_,i)=>`<i style="${i<n?`background:${col(p.v)}`:''}"></i>`).join('')}</span><b>${p.v==null?'–':p.v}</b></button>`}).join('')}</div>`:''}
+    ${V&&V.snd?`<div class="strk"><span>Strike · by sound</span><b style="color:${SNDC[V.snd.v]||'#8A938C'}">${esc(V.snd.v==='none'?V.snd.t:V.snd.t)}</b></div>`:''}
     ${f?`<div class="onefix ${st.c==='r'?'':st.c==='a'?'a':st.c==='g'?'g':'a'}"><div class="eyb">The one fix</div><div class="t">${esc(f.cue)}</div>${st.c!=='n'?`<div class="w">${statLine(f,st.v)}</div>`:`<div class="w">Not measured yet.</div>`}</div>`:`<div class="onefix g"><div class="eyb">Every link is holding</div><div class="t">Keep it going</div></div>`}
     ${hasV?`<div class="pos4">${POS.map(([k,n])=>`<button data-pos="${k}" class="${k===hot?'cur':''}" aria-label="${n}"><canvas width="120" height="160"></canvas><span>${n}</span></button>`).join('')}</div>`:''}
     <div class="sbtns"><button class="btn" id="st3d"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9"/></svg>3D</button><button class="btn pri" id="stDrill">Drill it</button></div></div>`;
@@ -1708,6 +1709,14 @@ function drawPose(ctx,lm,w,h,opt={}){if(!lm)return;ctx.lineCap='round';ctx.lineW
   ln(23,24,'#E2812C',1);ln(11,12,'#2F6FE0',1);
   const hx=(lm[15].x+lm[16].x)/2*w,hy=(lm[15].y+lm[16].y)/2*h;ctx.fillStyle='#0B6E4F';ctx.beginPath();ctx.arc(hx,hy,Math.max(5,w/80),0,7);ctx.fill();
   if(opt.addrX!=null){ctx.setLineDash([8,8]);ctx.strokeStyle='#E0912B';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(opt.addrX*w,lm[23].y*h-h*.12);ctx.lineTo(opt.addrX*w,lm[23].y*h+h*.12);ctx.stroke();ctx.setLineDash([])}}
+// strike sound from an uploaded video: read its sound track and listen around the impact frame
+async function fileStrike(file,tImp,dur){try{if(!file||file.size>400*1048576)return null;const ac=CAP.ac||(CAP.ac=new (window.AudioContext||window.webkitAudioContext)());
+  const ab=await withTimeout(file.arrayBuffer(),20000,'Reading the sound');
+  const buf=await withTimeout(new Promise((ok,no)=>{const p=ac.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)}),20000,'Reading the sound');
+  if(!buf||!buf.length)return{v:'none',t:'No sound in this video'};
+  if(dur&&Math.abs(buf.duration-dur)/dur>.1)return{v:'none',t:'The sound doesn’t match the video (slow motion?)'};
+  const sr=buf.sampleRate,x=buf.getChannelData(0),a=Math.max(0,Math.round((tImp-.6)*sr)),b=Math.min(x.length,Math.round((tImp+.4)*sr));
+  if(b-a<sr*.3)return null;return SND.judge(x.slice(a,b),sr)}catch(e){return{v:'none',t:'No sound in this video'}}}
 async function analyseFile(file,o){
   vCancel=false;const P=$('proc'),C=$('procC'),cx=C.getContext('2d'),msg=t=>$('procMsg').textContent=(o&&o.label?o.label+' · ':'')+t,bar=f=>$('procBar').style.width=(f*100).toFixed(0)+'%';
   P.hidden=false;bar(0);msg('Loading the pose model…');V_FAIL='';SEEK_TO=0;G_N=0;G_OK=0;V_INFO='';const _env=envInfo(),_t0=performance.now();clearInterval(window.__hb);window.__hb=setInterval(()=>{if(P.hidden){clearInterval(window.__hb);return}$('procDiag').textContent=((performance.now()-_t0)/1000|0)+' s · '+_env+(WASM_NOTE?' · '+WASM_NOTE:'')+(V_INFO?' · '+V_INFO:'')+(G_N?` · seen ${G_OK}/${G_N}`:'')+(SEEK_TO?` · slow seeks ${SEEK_TO}`:'')+(LAST_LOG?' · '+LAST_LOG:'')},1000);
@@ -1742,6 +1751,7 @@ async function analyseFile(file,o){
   msg('Working out your swing…');bar(1);
   const out=videoMetrics(fr,fps,W,H);
   if(!out){msg('I couldn’t find a full swing in this video ('+(V_FAIL||'unknown')+'). Film the whole body, with the swing in the middle.');return}
+  if(!(o&&o.batch)){msg('Listening for the strike…');out.snd=await fileStrike(file,t0+out.ph.imp/fps,dur)}
   v.style.cssText='';out.t0=t0;out.at=Date.now();out.name=file.name||'video';S.vid=out;VEL=v;VDB.put({file,vid:out}).catch(()=>{});if(o&&o.batch)return out;S.sel=null;P.hidden=true;S.tab='replay';renderAll();scrollTo(0,0);toast('Swing analysed');{const sc=swingScore(),f=focusLink();VOICE.say((sc.total!=null?`Swing score ${sc.total}. `:'')+(f?`Work on this: ${f.cue}.`:'Every link is holding.'),400)}}
 /* ============ capture mode: live camera, auto-detects a swing ============ */
 const CAP={on:false,stream:null,rec:null,chunks:[],state:'idle',raf:0,ac:null,wl:null,n:0,clips:[],sens:[],start:0};
@@ -1797,7 +1807,7 @@ async function capEnd(){const clips=CAP.clips.slice(),sens=CAP.sens.slice(),star
   const out=[];for(let i=0;i<clips.length;i++){if(vCancel&&i)break;let v=null;try{v=await analyseFile(clips[i].file,{batch:true,label:`Swing ${i+1} of ${clips.length}`})}catch(e){}
     if(!v)document.querySelectorAll('body > video').forEach(x=>{if(x!==VEL&&x.style.position==='fixed')x.remove()});
     const c=clips[i],sw=sens.filter(x=>Math.abs(x.at-c.at)<6000).sort((a,b)=>Math.abs(a.at-c.at)-Math.abs(b.at-c.at))[0]||null;
-    out.push({at:c.at,vid:v?{m:v.m,back:v.back,dsw:v.dsw,faceOn:v.faceOn}:null,sens:sw?sw.r:null,snd:c.snd||null,why:v?null:(V_FAIL||$('procMsg').textContent||'').slice(0,160)})}
+    out.push({at:c.at,vid:v?{m:v.m,back:v.back,dsw:v.dsw,faceOn:v.faceOn}:null,sens:sw?sw.r:null,snd:c.snd||(v&&v.snd&&v.snd.v!=='none'?v.snd:null),why:v?null:(V_FAIL||$('procMsg').textContent||'').slice(0,160)})}
   $('proc').hidden=true;const ses={start,end:Date.now(),swings:out};const all=store.get('capsess',[]);all.push(ses);store.set('capsess',all.slice(-20));
   S.sel=null;S.tab='today';renderAll();scrollTo(0,0);capSummary(ses)}
 function capSummary(ses){const sw=ses.swings,n=sw.length,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,sd=a=>{const m=avg(a);return a.length>1?Math.sqrt(avg(a.map(x=>(x-m)*(x-m)))):0};
