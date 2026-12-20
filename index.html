@@ -1710,13 +1710,13 @@ function drawPose(ctx,lm,w,h,opt={}){if(!lm)return;ctx.lineCap='round';ctx.lineW
   const hx=(lm[15].x+lm[16].x)/2*w,hy=(lm[15].y+lm[16].y)/2*h;ctx.fillStyle='#0B6E4F';ctx.beginPath();ctx.arc(hx,hy,Math.max(5,w/80),0,7);ctx.fill();
   if(opt.addrX!=null){ctx.setLineDash([8,8]);ctx.strokeStyle='#E0912B';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(opt.addrX*w,lm[23].y*h-h*.12);ctx.lineTo(opt.addrX*w,lm[23].y*h+h*.12);ctx.stroke();ctx.setLineDash([])}}
 // strike sound from an uploaded video: read its sound track and listen around the impact frame
-async function fileStrike(file,tImp,dur){try{if(!file||file.size>400*1048576)return null;const ac=CAP.ac||(CAP.ac=new (window.AudioContext||window.webkitAudioContext)());
+async function fileStrike(file,tImp,dur){try{if(!file)return null;if(file.size>400*1048576)return{v:'none',t:'Video too large to read the sound'};const ac=CAP.ac||(CAP.ac=new (window.AudioContext||window.webkitAudioContext)());
   const ab=await withTimeout(file.arrayBuffer(),20000,'Reading the sound');
   const buf=await withTimeout(new Promise((ok,no)=>{const p=ac.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)}),20000,'Reading the sound');
   if(!buf||!buf.length)return{v:'none',t:'No sound in this video'};
   if(dur&&Math.abs(buf.duration-dur)/dur>.1)return{v:'none',t:'The sound doesn’t match the video (slow motion?)'};
   const sr=buf.sampleRate,x=buf.getChannelData(0),a=Math.max(0,Math.round((tImp-.6)*sr)),b=Math.min(x.length,Math.round((tImp+.4)*sr));
-  if(b-a<sr*.3)return null;return SND.judge(x.slice(a,b),sr)}catch(e){return{v:'none',t:'No sound in this video'}}}
+  if(b-a<sr*.3)return{v:'none',t:'Not enough sound around impact'};return SND.judge(x.slice(a,b),sr)}catch(e){return{v:'none',t:'No sound in this video'}}}
 async function analyseFile(file,o){
   vCancel=false;const P=$('proc'),C=$('procC'),cx=C.getContext('2d'),msg=t=>$('procMsg').textContent=(o&&o.label?o.label+' · ':'')+t,bar=f=>$('procBar').style.width=(f*100).toFixed(0)+'%';
   P.hidden=false;bar(0);msg('Loading the pose model…');V_FAIL='';SEEK_TO=0;G_N=0;G_OK=0;V_INFO='';const _env=envInfo(),_t0=performance.now();clearInterval(window.__hb);window.__hb=setInterval(()=>{if(P.hidden){clearInterval(window.__hb);return}$('procDiag').textContent=((performance.now()-_t0)/1000|0)+' s · '+_env+(WASM_NOTE?' · '+WASM_NOTE:'')+(V_INFO?' · '+V_INFO:'')+(G_N?` · seen ${G_OK}/${G_N}`:'')+(SEEK_TO?` · slow seeks ${SEEK_TO}`:'')+(LAST_LOG?' · '+LAST_LOG:'')},1000);
@@ -1807,6 +1807,7 @@ async function capEnd(){const clips=CAP.clips.slice(),sens=CAP.sens.slice(),star
   const out=[];for(let i=0;i<clips.length;i++){if(vCancel&&i)break;let v=null;try{v=await analyseFile(clips[i].file,{batch:true,label:`Swing ${i+1} of ${clips.length}`})}catch(e){}
     if(!v)document.querySelectorAll('body > video').forEach(x=>{if(x!==VEL&&x.style.position==='fixed')x.remove()});
     const c=clips[i],sw=sens.filter(x=>Math.abs(x.at-c.at)<6000).sort((a,b)=>Math.abs(a.at-c.at)-Math.abs(b.at-c.at))[0]||null;
+    if(v&&c.snd&&!v.snd){v.snd=c.snd;try{VDB.put({file:c.file,vid:v}).catch(()=>{})}catch(e){}}
     out.push({at:c.at,vid:v?{m:v.m,back:v.back,dsw:v.dsw,faceOn:v.faceOn}:null,sens:sw?sw.r:null,snd:c.snd||(v&&v.snd&&v.snd.v!=='none'?v.snd:null),why:v?null:(V_FAIL||$('procMsg').textContent||'').slice(0,160)})}
   $('proc').hidden=true;const ses={start,end:Date.now(),swings:out};const all=store.get('capsess',[]);all.push(ses);store.set('capsess',all.slice(-20));
   S.sel=null;S.tab='today';renderAll();scrollTo(0,0);capSummary(ses)}
