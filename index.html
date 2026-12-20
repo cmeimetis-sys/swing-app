@@ -213,7 +213,7 @@ h2.big{font:700 22px/1.2 'Plus Jakarta Sans',sans-serif;margin-top:4px}
 .lvchips{display:flex;gap:6px;margin:4px 0 10px}.lvchips div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center;background:#F3F5F7}.lvchips span{display:block;font-size:11px;color:#6E746B;text-transform:uppercase;letter-spacing:.5px}.lvchips b{font:700 14px 'Plus Jakarta Sans',sans-serif}
 .csins{margin-top:8px;font-size:14px;color:#4A5560;background:#F3F5F7;border-radius:12px;padding:10px 12px}.cssw em{font-style:normal;color:#13241B;font-weight:600;margin-right:8px}
 .csrows{display:flex;flex-direction:column;gap:6px;margin-top:12px}.csrow{display:grid;grid-template-columns:1fr auto;align-items:baseline;background:#F3F5F7;border-radius:12px;padding:8px 12px}.csrow b{font:700 18px 'Plus Jakarta Sans',sans-serif}.csrow small{grid-column:1/3;color:#6E746B;font-size:12px}
-.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
+.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
 .cap{position:fixed;inset:0;z-index:31;background:#000;display:flex;flex-direction:column}
 .cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .capguide{position:absolute;left:22%;right:22%;top:12%;bottom:16%;border:2px dashed rgba(255,255,255,.35);border-radius:28px;pointer-events:none}
@@ -435,7 +435,7 @@ h1,h2,h3{font-family:'Plus Jakarta Sans',sans-serif;letter-spacing:-.6px}
 <div class="cap" id="cap" hidden role="dialog" aria-modal="true" aria-label="Capture a swing"><video id="capV" playsinline muted autoplay></video><div class="capguide" id="capGuide"></div>
  <div class="captop"><div class="cappill" id="capPill"><i></i><span id="capMsg">Starting the camera…</span></div><div class="caphint" id="capHint">Prop the phone at hip height, about 3 m away, facing you. Whole body inside the frame.</div></div>
  <div class="capfail" id="capFail" hidden><b style="font-size:18px">Live camera isn’t available here</b><div class="lbl" id="capFailWhy">This viewer doesn’t let the app use the camera directly.</div><button class="btn pri big" id="capNative">Record with the camera instead</button><div class="lbl" style="font-size:12px">Tap record, swing, tap stop, then “Use video”. The app analyses it straight away.</div></div>
- <div class="capbot"><div class="capmeter"><i id="capLvl"></i></div><div class="lbl" id="capCount" style="text-align:center;color:#4A5560"></div><button class="btn" id="capX">Close</button></div></div>
+ <div class="capbot"><div class="capmeter"><i id="capLvl"></i></div><div class="lbl" id="capCount" style="text-align:center;color:#4A5560"></div><div class="lbl" id="capSnd" style="text-align:center;color:#8A938C;font-size:11px"></div><button class="btn" id="capX">Close</button></div></div>
 
 <div class="scrim" id="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></div>
@@ -1746,13 +1746,58 @@ async function analyseFile(file,o){
 /* ============ capture mode: live camera, auto-detects a swing ============ */
 const CAP={on:false,stream:null,rec:null,chunks:[],state:'idle',raf:0,ac:null,wl:null,n:0,clips:[],sens:[],start:0};
 window.__CAP=CAP;window.__capSummary=(...a)=>capSummary(...a);
+// ---- strike sound: listens for the impact through the microphone and judges the contact, with no training
+// Heavy = a low thud (ground) just before the click. Off = duller or thinner than your usual strike, learnt from your own shots.
+const SND={on:false,stream:null,buf:null,sr:48000,w:0,
+  async start(ac){if(this.on)return true;if(!ac||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
+    try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false})}catch(e){return false}
+    try{this.sr=ac.sampleRate;this.buf=new Float32Array(Math.round(this.sr*4));this.w=0;this.src=ac.createMediaStreamSource(this.stream);
+      const sp=ac.createScriptProcessor(2048,1,1),g=ac.createGain();g.gain.value=0;
+      sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0),b=this.buf,N=b.length;for(let i=0;i<d.length;i++){b[this.w%N]=d[i];this.w++}};
+      this.src.connect(sp);sp.connect(g);g.connect(ac.destination);this.node=sp;this.g=g;this.on=true;return true}catch(e){this.stop();return false}},
+  stop(){try{this.src&&this.src.disconnect();if(this.node){this.node.onaudioprocess=null;this.node.disconnect()}this.g&&this.g.disconnect()}catch(e){}
+    if(this.stream)this.stream.getTracks().forEach(t=>t.stop());this.stream=null;this.src=this.node=this.g=null;this.on=false},
+  grab(sec){const b=this.buf,N=b.length,n=Math.min(N,Math.round(sec*this.sr),this.w),out=new Float32Array(n),s=this.w-n;for(let i=0;i<n;i++)out[i]=b[(s+i)%N];return out},
+  // spectrum of a Hann-windowed slice: centroid (Hz) and share of energy above 2.5 kHz and below 800 Hz
+  spec(x,i0,sr){const N=512,re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++){const v=x[i0+i]||0;re[i]=v*(.5-.5*Math.cos(2*Math.PI*i/(N-1)))}
+    for(let i=1,j=0;i<N;i++){let b=N>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]]}}
+    for(let L=2;L<=N;L<<=1){const a=-2*Math.PI/L;for(let i=0;i<N;i+=L)for(let k=0;k<L/2;k++){const c=Math.cos(a*k),s=Math.sin(a*k),p=i+k,q=p+L/2,tr=re[q]*c-im[q]*s,ti=re[q]*s+im[q]*c;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti}}
+    let E=0,M=0,hi=0,lo=0;for(let k=1;k<N/2;k++){const f=k*sr/N,e=re[k]*re[k]+im[k]*im[k];E+=e;M+=e*f;if(f>2500)hi+=e;if(f<800)lo+=e}
+    return E>0?{c:M/E,hi:hi/E,lo:lo/E}:{c:0,hi:0,lo:0}},
+  analyse(x,sr){const n=x.length;if(n<sr*.2)return null;const ms=m=>Math.round(sr*m/1000),ab=new Float32Array(n),hp=new Float32Array(n),lp=new Float32Array(n);
+    const sm=(a,w)=>{const o=new Float32Array(n);let s=0;for(let i=0;i<n;i++){s+=a[i];if(i>=w)s-=a[i-w];o[i]=s/w}return o},k=Math.max(1,ms(.5));
+    for(let i=0;i<n;i++){ab[i]=Math.abs(x[i]);hp[i]=i>1?Math.abs(x[i]-2*x[i-1]+x[i-2])/2:0}
+    const lo=sm(x,Math.max(1,ms(1)));for(let i=0;i<n;i++)lp[i]=Math.abs(lo[i]);
+    const env=sm(ab,k),envH=sm(hp,k),envL=sm(lp,Math.max(1,ms(1)));
+    // the click = the sharpest high-pitched moment; the ground = low thud just before it
+    let E=0;for(let i=0;i<n;i++)if(envH[i]>envH[E])E=i;const PH=envH[E];let P=0;for(let i=Math.max(0,E-ms(1));i<Math.min(n,E+ms(3));i++)P=Math.max(P,env[i]);
+    const med=a=>Float32Array.from(a).sort()[a.length>>1]+1e-6;if(P<.01||PH/med(envH)<10)return{heard:false};
+    let on=E;const lim=Math.max(0,E-ms(40));while(on>lim&&envH[on-1]>PH*.25)on--;
+    let pv=0;for(let i=Math.max(0,on-ms(35));i<on-ms(1.5);i++)pv=Math.max(pv,envL[i]);
+    const flL=on>ms(80)?med(envL.subarray(0,on-ms(60))):1e-6,main=this.spec(x,on,sr);
+    let dec=E;const end=Math.min(n-1,E+ms(150));while(dec<end&&env[dec]>P*.1)dec++;
+    let a=0,b=0;for(let i=on;i<Math.min(n,on+ms(10));i++)a+=ab[i]*ab[i];for(let i=on+ms(20);i<Math.min(n,on+ms(80));i++)b+=ab[i]*ab[i];
+    const heavy=pv>8*flL&&pv>.1*P;
+    return{heard:true,heavy,pre:+(pv/P).toFixed(2),c:Math.round(main.c),hi:+main.hi.toFixed(2),d:Math.round((dec-E)/sr*1000),tail:+(b/(a+1e-9)).toFixed(3),at:on/sr}},
+  // compare with your own usual strike (median and spread of the last 40 clean strikes)
+  judge(x,sr){const r=this.analyse(x,sr||this.sr);if(!r)return null;if(!r.heard)return{v:'none',t:'No impact heard'};
+    const base=store.get('sndBase',[]),med=a=>{const s=[...a].sort((p,q)=>p-q);return s[s.length>>1]},sp=(a,m,f)=>Math.max(Math.abs(m)*f,1e-6,med(a.map(v=>Math.abs(v-m)))*1.48);
+    let v='pure',t='Pure strike',q=null;
+    if(r.heavy){v='heavy';t='Heavy · ground before ball'}
+    else if(base.length>=8){const zc=(r.c-med(base.map(b=>b.c)))/sp(base.map(b=>b.c),med(base.map(b=>b.c)),.08),zd=(r.d-med(base.map(b=>b.d)))/sp(base.map(b=>b.d),med(base.map(b=>b.d)),.15);
+      q=+(.6*zc+.4*zd).toFixed(2);if(zc<-1.5||q<-1.3){v='off';t='Off · duller than your usual'}else if(zc>2||(zc>1.2&&r.tail<med(base.map(b=>b.tail||0))*.6)){v='off';t='Off · sounded thin'}}
+    else{v='learn';t=`Clean contact · learning your sound (${base.length+1} of 8)`}
+    if(!r.heavy){base.push({c:r.c,d:r.d,tail:r.tail});store.set('sndBase',base.slice(-40))}
+    return{...r,v,t,q}}};
+window.__SND=SND;
+const SNDC={pure:'#0B6E4F',learn:'#0B6E4F',heavy:'#E5533D',off:'#E2812C',none:'#8A938C'},SNDW={pure:'Pure',learn:'Clean',heavy:'Heavy',off:'Off',none:'–'};
 function capCount(){const n=CAP.clips.length;$('capCount').textContent=n?`${n} swing${n>1?'s':''} in this session`:'';$('capX').textContent=n?`End session · analyse ${n}`:'Close';$('capX').classList.toggle('pri',n>0)}
 // end of a capture session: analyse every swing, pair it with the sensor swing recorded at the same moment, then show the summary
 async function capEnd(){const clips=CAP.clips.slice(),sens=CAP.sens.slice(),start=CAP.start;CAP.clips=[];CAP.sens=[];closeCapture();if(!clips.length)return;
   const out=[];for(let i=0;i<clips.length;i++){if(vCancel&&i)break;let v=null;try{v=await analyseFile(clips[i].file,{batch:true,label:`Swing ${i+1} of ${clips.length}`})}catch(e){}
     if(!v)document.querySelectorAll('body > video').forEach(x=>{if(x!==VEL&&x.style.position==='fixed')x.remove()});
     const c=clips[i],sw=sens.filter(x=>Math.abs(x.at-c.at)<6000).sort((a,b)=>Math.abs(a.at-c.at)-Math.abs(b.at-c.at))[0]||null;
-    out.push({at:c.at,vid:v?{m:v.m,back:v.back,dsw:v.dsw,faceOn:v.faceOn}:null,sens:sw?sw.r:null,why:v?null:(V_FAIL||$('procMsg').textContent||'').slice(0,160)})}
+    out.push({at:c.at,vid:v?{m:v.m,back:v.back,dsw:v.dsw,faceOn:v.faceOn}:null,sens:sw?sw.r:null,snd:c.snd||null,why:v?null:(V_FAIL||$('procMsg').textContent||'').slice(0,160)})}
   $('proc').hidden=true;const ses={start,end:Date.now(),swings:out};const all=store.get('capsess',[]);all.push(ses);store.set('capsess',all.slice(-20));
   S.sel=null;S.tab='today';renderAll();scrollTo(0,0);capSummary(ses)}
 function capSummary(ses){const sw=ses.swings,n=sw.length,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,sd=a=>{const m=avg(a);return a.length>1?Math.sqrt(avg(a.map(x=>(x-m)*(x-m)))):0};
@@ -1773,12 +1818,24 @@ function capSummary(ses){const sw=ses.swings,n=sw.length,avg=a=>a.length?a.reduc
     if(gd.length&&bd.length){const dlt=avg(gd)-avg(bd);if(Math.abs(dlt)>=2)ins=`When your hips led the way down, you carried it <b>${Math.abs(dlt).toFixed(0)} ${RG.du} ${dlt>0?'further':'shorter'}</b> (${gd.length} vs ${bd.length} swings).`}
     ball=`<div class="lbl" style="margin:14px 0 6px">Ball · TrackMan${RG.club?' · '+esc(RG.club):''}</div><div class="sesst"><div><span>Carry</span><b>${cAv==null?'–':cAv.toFixed(0)+`<small> ${RG.du}</small>`}</b></div><div><span>Spread</span><b>${cs.length>1?(Math.max(...cs)-Math.min(...cs)).toFixed(0)+`<small> ${RG.du}</small>`:'–'}</b></div><div><span>Side</span><b>${sAv==null?'–':sideTxt(sAv)}</b></div><div><span>Ball spd</span><b>${bs.length?avg(bs).toFixed(0):'–'}</b></div></div>${ins?`<div class="csins">${ins}</div>`:''}`}
   else ball=`<button class="btn" id="csTm" style="width:100%;margin-top:12px">📷 Add a TrackMan screenshot to this session</button>`;
-  const list=sw.map((x,i)=>{const t=tempo[i],b=shot(i);return`<div class="cssw${i===best?' best':''}"><b>${i+1}</b><span>${t?(t[0]/t[1]).toFixed(1)+':1':'–'}</span>${keys.map(([k,l])=>{const v=val(x,k);return v==null?'':`<i title="${l}" style="background:${col[verdict(v,k)]}"></i>`}).join('')}<small${x.why?` title="${esc(x.why)}"`:''}>${b&&b.carry!=null?`<em>${b.carry.toFixed(0)} ${RG.du} ${sideTxt(b.carrySide)}</em>`:''}${x.sens&&x.vid?'video + sensors':x.sens?'sensors':x.vid?'video':'swing not found'}</small></div>`}).join('');
+  // strike sound and how it lines up with tempo and the downswing order
+  let strike='';{const hs=sw.map(x=>x.snd&&x.snd.v&&x.snd.v!=='none'?x.snd:null),nh=hs.filter(Boolean).length;
+    if(nh){const cnt=v=>hs.filter(h=>h&&(v==='pure'?h.v==='pure'||h.v==='learn':h.v===v)).length,np=cnt('pure'),nhv=cnt('heavy'),nof=cnt('off');
+      const gi=sw.map((x,i)=>i).filter(i=>hs[i]),pu=gi.filter(i=>hs[i].v==='pure'||hs[i].v==='learn'),ot=gi.filter(i=>!(hs[i].v==='pure'||hs[i].v==='learn'));
+      const ins=[];if(pu.length>=2&&ot.length>=2){const tr_=g=>g.map(i=>tempo[i]).filter(Boolean).map(t=>t[0]/t[1]),a1=tr_(pu),a2=tr_(ot);
+        if(a1.length&&a2.length&&Math.abs(avg(a1)-avg(a2))>=.2)ins.push(`Your clean strikes came at tempo <b>${avg(a1).toFixed(1)}:1</b>, the others at <b>${avg(a2).toFixed(1)}:1</b>.`);
+        const dl=g=>{const d=g.map(i=>val(sw[i],'down')).filter(v=>v!=null);return d.length?[d.filter(v=>verdict(v,'down')==='g').length,d.length]:null},d1=dl(pu),d2=dl(ot);
+        if(d1&&d2&&Math.abs(d1[0]/d1[1]-d2[0]/d2[1])>=.25)ins.push(`Hips led the way down on <b>${d1[0]} of ${d1[1]}</b> clean strikes and <b>${d2[0]} of ${d2[1]}</b> of the others.`);
+        if(RG){const c_=g=>g.map(i=>shot(i)&&shot(i).carry).filter(v=>v!=null),c1=c_(pu),c2=c_(ot);if(c1.length&&c2.length&&Math.abs(avg(c1)-avg(c2))>=3)ins.push(`Clean strikes carried <b>${Math.abs(avg(c1)-avg(c2)).toFixed(0)} ${RG.du} ${avg(c1)>avg(c2)?'further':'shorter'}</b>.`)}}
+      else if(nh>=2)ins.push('Hit a few more to see how your strike links to tempo and sequence.');
+      strike=`<div class="lbl" style="margin:14px 0 6px">Strike · by sound <span style="float:right">a guess, learns your clubs</span></div><div class="sesst"><div><span>Clean</span><b style="color:#0B6E4F">${np}<small>/${nh}</small></b></div><div><span>Heavy</span><b style="color:${nhv?'#E5533D':'#13241B'}">${nhv}</b></div><div><span>Off</span><b style="color:${nof?'#E2812C':'#13241B'}">${nof}</b></div><div><span>Heard</span><b>${nh}<small>/${n}</small></b></div></div>${ins.length?`<div class="csins">${ins.join(' ')}</div>`:''}`}}
+  const list=sw.map((x,i)=>{const t=tempo[i],b=shot(i);return`<div class="cssw${i===best?' best':''}"><b>${i+1}</b><span>${t?(t[0]/t[1]).toFixed(1)+':1':'–'}</span>${keys.map(([k,l])=>{const v=val(x,k);return v==null?'':`<i title="${l}" style="background:${col[verdict(v,k)]}"></i>`}).join('')}${x.snd&&x.snd.v&&x.snd.v!=='none'?`<u class="cssnd" title="${esc(x.snd.t)}" style="color:${SNDC[x.snd.v]}">${SNDW[x.snd.v]}</u>`:''}<small${x.why?` title="${esc(x.why)}"`:''}>${b&&b.carry!=null?`<em>${b.carry.toFixed(0)} ${RG.du} ${sideTxt(b.carrySide)}</em>`:''}${x.sens&&x.vid?'video + sensors':x.sens?'sensors':x.vid?'video':'swing not found'}</small></div>`}).join('');
   $('sheet').innerHTML=`<div class="sess"><div class="lbl" style="letter-spacing:1.5px;text-transform:uppercase;font-size:11px">Capture session · ${hm(ses.start||sw[0].at)} to ${hm(ses.end)}</div>
     <h2 style="font:700 26px/1.15 Plus Jakarta Sans,sans-serif;margin:6px 0 10px">${nOk} swing${nOk===1?'':'s'} read${n>nOk?` <small style="font-size:15px;color:#6E746B;font-weight:500">(${n-nOk} not found)</small>`:''}</h2>
     <div class="sesst"><div><span>Swings</span><b>${nOk}${n>nOk?`<small>/${n}</small>`:''}</b></div><div><span>Tempo</span><b style="color:${tc}">${ta==null?'–':ta.toFixed(1)+'<small>:1</small>'}</b></div><div><span>Back</span><b>${tr.length?avg(tempo.filter(Boolean).map(t=>t[0])).toFixed(2)+'<small> s</small>':'–'}</b></div><div><span>Steady</span><b>${tr.length>1?'±'+sd(tr).toFixed(1):'–'}</b></div></div>
     <div class="csrows">${rows||'<div class="lbl">No links could be measured.</div>'}</div>
     ${ball}
+    ${strike}
     <div class="lbl" style="margin:12px 0 6px">Each swing <span style="float:right">${nV} from video · ${nS} with sensors</span></div><div class="cslist">${list}</div>
     <button class="btn pri big" id="sessOk" style="width:100%;margin-top:14px">Done</button></div>`;
   $('scrim').hidden=false;$('sessOk').onclick=()=>{$('scrim').hidden=true};{const b=$('csTm');if(b)b.onclick=()=>{RANGE.forCap=true;$('tmIn').click()}}VOICE.say(`${n} swings. Average tempo ${ta==null?'not measured':ta.toFixed(1)+' to 1'}.`,300)}
@@ -1794,15 +1851,16 @@ async function openCapture(){
   try{CAP.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}})}
   catch(e){capFail(e&&e.name==='NotAllowedError'?(window.top!==window?'Claude’s app viewer doesn’t give apps the live camera, even with your permission. Recording works fine: it opens your iPhone camera.':'Camera access was refused. You can allow it in Settings, or record with the camera instead.'):'The camera couldn’t start here ('+(e&&e.name||e)+').');return}
   const v=$('capV');v.srcObject=CAP.stream;try{await v.play()}catch(e){}
+  CAP.snd=false;SND.start(CAP.ac).then(ok=>{CAP.snd=ok;$('capSnd').textContent=ok?'🎙 Listening for the strike':''});
   try{CAP.wl=await navigator.wakeLock.request('screen')}catch(e){}
   CAP.on=true;CAP.state='settle';CAP.since=performance.now();CAP.clips=[];CAP.sens=[];CAP.n=0;CAP.start=Date.now();capCount();capLoop()}
-function closeCapture(){CAP.on=false;cancelAnimationFrame(CAP.raf);clearTimeout(CAP.tmo);try{CAP.rec&&CAP.rec.state!=='inactive'&&(CAP.rec.onstop=null,CAP.rec.stop())}catch(e){}CAP.rec=null;
+function closeCapture(){CAP.on=false;SND.stop();cancelAnimationFrame(CAP.raf);clearTimeout(CAP.tmo);try{CAP.rec&&CAP.rec.state!=='inactive'&&(CAP.rec.onstop=null,CAP.rec.stop())}catch(e){}CAP.rec=null;
   if(CAP.stream){CAP.stream.getTracks().forEach(t=>t.stop());CAP.stream=null}try{CAP.wl&&CAP.wl.release()}catch(e){}CAP.wl=null;$('cap').hidden=true}
 function capMime(){for(const m of['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'])try{if(MediaRecorder.isTypeSupported(m))return m}catch(e){}return''}
 function capStartRec(){CAP.chunks=[];const m=capMime();try{CAP.rec=new MediaRecorder(CAP.stream,m?{mimeType:m,videoBitsPerSecond:8e6}:{})}catch(e){CAP.rec=new MediaRecorder(CAP.stream)}
   CAP.rec.ondataavailable=e=>{if(e.data&&e.data.size)CAP.chunks.push(e.data)};CAP.rec.start();CAP.recAt=performance.now()}
 function capStopRec(keep){const r=CAP.rec;CAP.rec=null;if(!r||r.state==='inactive')return;
-  r.onstop=keep?()=>{const type=(r.mimeType||'video/mp4').split(';')[0];CAP.n++;const f=new File(CAP.chunks,`swing-${CAP.n}.`+(type.includes('webm')?'webm':'mp4'),{type});CAP.clips.push({file:f,at:Date.now()});capCount();
+  r.onstop=keep?()=>{const type=(r.mimeType||'video/mp4').split(';')[0];CAP.n++;const f=new File(CAP.chunks,`swing-${CAP.n}.`+(type.includes('webm')?'webm':'mp4'),{type});CAP.clips.push({file:f,at:Date.now(),snd:CAP.pendSnd||null});CAP.pendSnd=null;capCount();
     if(CAP.on){CAP.state='settle';CAP.since=performance.now();capSet('arm',`Swing ${CAP.n} saved ✓ Back to address for the next one`)}}:null;try{r.stop()}catch(e){}}
 // motion = share of pixels that changed between frames, on a tiny grey copy, about 15 times a second
 function capLoop(){const v=$('capV'),cv=CAP.cv||(CAP.cv=document.createElement('canvas')),W=48,H=64;cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});let prev=null,last=0,noise=[];
@@ -1822,7 +1880,7 @@ function capTick(now,fr,still,hi){const S_=CAP;
     if(now-S_.recAt>15000){capStopRec(false);capStartRec()}return}
   if(S_.state==='swing'){if(fr>still)S_.lastAct=now;
     if(now-S_.swAt>5000){capStopRec(false);S_.state='settle';S_.since=now;capSet('','That looked like walking. Hold still at address');return}
-    if(now-S_.lastAct>800&&S_.lastAct-S_.swAt>500){S_.state='done';capSet('arm','Got it ✓');capBeep(1320,.25);S_.tmo=setTimeout(()=>capStopRec(true),400)}}}
+    if(now-S_.lastAct>800&&S_.lastAct-S_.swAt>500){S_.state='done';S_.pendSnd=null;if(SND.on){try{S_.pendSnd=SND.judge(SND.grab(Math.min(4,(now-S_.swAt)/1000+1.2)))}catch(e){}}capSet('arm','Got it ✓'+(S_.pendSnd&&S_.pendSnd.v!=='none'?' · '+S_.pendSnd.t.split(' · ')[0]:''));capBeep(1320,.25);S_.tmo=setTimeout(()=>capStopRec(true),400)}}}
 function videoMetrics(fr,fps,W,H){
   const n=fr.length,ok=fr.filter(Boolean).length;if(ok<fps){V_FAIL=`I could only see you in ${ok} of ${n} frames`;return null}
   // fill gaps by carrying nearest
