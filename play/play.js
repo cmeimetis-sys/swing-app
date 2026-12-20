@@ -146,8 +146,8 @@ function mapSVG(c,h,g,ball,pl){const F=frame(g),vb=viewBox(h,g,F,ball),k=vb[2]/3
   {const[x,y]=F.to(g.pin);o+=`<circle cx="${x}" cy="${y}" r="${2*k}" fill="#111"/><path d="M${x} ${y}V${y-22*k}" stroke="#fff" stroke-width="${1.4*k}"/><path d="M${x} ${y-22*k}l${11*k} ${3.5*k}l${-11*k} ${3.5*k}Z" fill="#ff5a4f"/>`}
   // plan
   if(pl&&pl.best){const b=pl.best,[ax,ay]=F.to(b.aim),[bx,by]=F.to(ball),[mx,my]=F.to(b.mean),ang=Math.atan2(my-by,mx-bx)*180/Math.PI;
-    o+=`<ellipse cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${(b.sD*1.6).toFixed(1)}" ry="${(b.sS*1.6).toFixed(1)}" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="#c8f25a" fill-opacity=".18" stroke="#c8f25a" stroke-width="${1.3*k}" stroke-dasharray="${3*k} ${3*k}"/>
-      <path d="M${bx} ${by}L${ax} ${ay}" stroke="#c8f25a" stroke-width="${2*k}" stroke-linecap="round"/><circle cx="${ax}" cy="${ay}" r="${3.5*k}" fill="none" stroke="#c8f25a" stroke-width="${1.6*k}"/>`}
+    o+=`<ellipse cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" rx="${(b.sD*1.6).toFixed(1)}" ry="${(b.sS*1.6).toFixed(1)}" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" fill="#FFD34D" fill-opacity=".18" stroke="#FFD34D" stroke-width="${1.3*k}" stroke-dasharray="${3*k} ${3*k}"/>
+      <path d="M${bx} ${by}L${ax} ${ay}" stroke="#FFD34D" stroke-width="${2*k}" stroke-linecap="round"/><circle cx="${ax}" cy="${ay}" r="${3.5*k}" fill="none" stroke="#FFD34D" stroke-width="${1.6*k}"/>`}
   // measure target
   if(UI.tgt){const[tx,ty]=F.to(UI.tgt),[bx,by]=F.to(ball),[px,py]=F.to(g.pin);const d1=Math.round(dist(ball,UI.tgt)),d2=Math.round(dist(UI.tgt,g.pin));
     o+=`<path d="M${bx} ${by}L${tx} ${ty}L${px} ${py}" fill="none" stroke="#fff" stroke-width="${1.6*k}" stroke-dasharray="${5*k} ${3*k}"/><circle cx="${tx}" cy="${ty}" r="${5*k}" fill="none" stroke="#fff" stroke-width="${2*k}"/><circle cx="${tx}" cy="${ty}" r="${1.4*k}" fill="#fff"/>`+
