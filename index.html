@@ -606,12 +606,19 @@ function setSource(src){
   S.source=src;store.set('source',src);
   S.sensors.forEach(s=>{if(s.kind==='ble'&&s.device&&s.device.gatt.connected&&src==='sim'){s.removed=true;s.device.gatt.disconnect()}});
   if(src==='sim'){const roles=store.get('simRoles',['belt','hand','chest']);S.sensors=roles.map((r,i)=>makeSensor({id:'sim'+i,name:'Sim sensor '+(i+1),kind:'sim',role:r,status:'on'}));S.sync.at=0;S.sync.msg='Not synced yet'}
-  else{S.sensors=[];bleRestore()}
+  else{S.sensors=[];S.sync={at:0,msg:''};bleRestore()}
   S.state='idle';S.addr=null;renderAll()}
 function setRole(s,r){const other=S.sensors.find(x=>x!==s&&x.role===r);if(other)other.role=s.role;s.role=r;if(S.source==='sim')store.set('simRoles',S.sensors.map(x=>x.role));else saveBle();S.state='idle';S.addr=null;renderAll()}
 
 /* ============ sync ============ */
 function startTapSync(){S.tapWait=performance.now();S.sync.msg='Hold all sensors together and tap them on a table…';if(S.source==='sim')sim.tapAt=performance.now()+400;renderAll()}
+// automatic sync: every reading is stamped with its arrival time on the phone (smoothed against Bluetooth bursts),
+// so once two or more sensors stream steadily for 3 s their clocks line up to roughly ±20 ms. A tap sync stays more exact.
+function autoSync(now){if(S.source==='sim'||S.tapWait)return;const on=S.sensors.filter(s=>s.status==='on');
+  if(on.length<2){if(S.sync.auto){S.sync={at:0,msg:''}}S.autoSince=0;return}
+  if(S.sync.at&&!S.sync.auto)return;const steady=on.every(s=>s.hz>=20&&s.buf.length&&now-s.buf[s.buf.length-1].t<500);
+  if(!steady){S.autoSince=0;return}if(!S.autoSince)S.autoSince=now;
+  if(!S.sync.at&&now-S.autoSince>3000){S.sync={at:Date.now(),auto:true,msg:'Synced automatically, to about ±20 ms. Tap sync if you want the most exact timing.'};renderAll()}}
 function checkTap(){
   if(!S.tapWait)return;const now=performance.now(),on=S.sensors.filter(s=>s.status==='on');
   const hits=on.map(s=>{const b=s.buf;for(let i=1;i<b.length;i++)if(b[i].t>S.tapWait&&Math.abs(b[i].am-b[i-1].am)>1.4)return b[i].t;return null});
@@ -629,7 +636,7 @@ function still(s,ms,now){const b=s.buf;if(!b.length||now-b[b.length-1].t>300)ret
 function avgQ(s,t0,t1){let q=null;s.buf.forEach(x=>{if(x.t>=t0&&x.t<=t1)q=q?nlerp(q,x.q,.2):x.q});return q||s.buf[s.buf.length-1].q}
 function primary(m){return byRole(m==='sep'?'chest':'hand')}
 function detTick(){
-  const now=performance.now(),m=S.mode;checkTap();checkNeutral(now);
+  const now=performance.now(),m=S.mode;checkTap();autoSync(now);checkNeutral(now);
   if(S.tab==='progress'||(S.tab==='practice'&&S.pr.link==='tempo'))return;
   if(!needOk(m)){S.state='wait';return}
   const ss=NEEDS[m].map(byRole),p=primary(m);
@@ -2092,7 +2099,7 @@ function renderSheet(){
       ${s.kind==='ble'&&(s.status==='off'||(s.status==='reconnecting'&&s.recSince&&Date.now()-s.recSince>12000))?`${s.status==='reconnecting'?`<div class="lbl" style="color:#E2812C">${esc(s.name)} isn’t answering. Switch it off and on again, then tap Reconnect.</div>`:''}<button class="btn" data-rc="${i}">Reconnect ${esc(s.name)}</button>`:''}`).join('')}
    ${!sim_?`<button class="btn pri" id="addBle" ${S.sensors.length>=3?'disabled':''}>Add sensor</button><div class="lbl">Turn the sensor on, then pick it from the list. Its body position is remembered next time.</div>`:''}
    <div class="card"><div class="row"><div><b>Sync</b><div class="lbl">${esc(S.sync.msg||(S.sync.at?'Synced':'Not synced yet'))}</div>${S.lastRecheck?`<div class="lbl">${esc(S.lastRecheck)}</div>`:''}</div><button class="btn ${S.sync.at?'':'pri'}" id="tapBtn">Tap sync</button></div>
-     <div class="lbl" style="margin-top:6px">Hold all sensors together and tap them once on a table. In wrist mode the ball strike re-checks sync on every swing.</div></div>
+     <div class="lbl" style="margin-top:6px">${S.source==='sim'?'':'Sensors sync by themselves a few seconds after they connect. '}For the most exact timing, hold all sensors together and tap them once on a table. In wrist mode the ball strike re-checks sync on every swing.</div></div>
    <div class="card"><div class="row"><div><b>Wrist neutral</b><div class="lbl">${S.neutral?'Set':'Not set'}. Hand flat, in line with the forearm, hold 1 s.</div></div><button class="btn" id="neuBtn2">Set neutral</button></div></div>
    ${sim_?`<div class="card"><b>Simulated swing quality</b><div class="lbl">Left is your current swing faults, right is a tour-like move.</div>
      <input type="range" min="0" max="1" step="0.05" value="${S.skill}" id="skill" aria-label="Simulated swing quality"><div class="row lbl"><span>My faults</span><span>Tour-like</span></div></div>`:''}
