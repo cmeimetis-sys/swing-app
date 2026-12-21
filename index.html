@@ -1499,7 +1499,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
             const sw=Math.abs(l[11].x-l[12].x)*W;if(sw>10){const sx=((l[23].x+l[24].x)/2*W)/sw*40;this.s=this.s==null?sx:this.s+.4*(sx-this.s)}this.hist.push({t:ts,x:wx/W,y:wy/H});if(this.hist.length>60)this.hist.shift()}}
         if(v&&v.requestVideoFrameCallback)v.requestVideoFrameCallback(go);else setTimeout(go,33)};go()},
     quiet(now){const H=this.hist.filter(f=>f.t>now-800);if(H.length<6||now-this.seen>300)return false;const mx=Math.max(...H.map(f=>Math.hypot(f.x-H[0].x,f.y-H[0].y)));return mx<.02}};
-  let raf=0,base=null,zeroed=false,kScan=0,kLast=0,dblAt=0,usedDbl=false,AX=null,HA=null,Pmax=1,PS={},doneT=0,topH=0,topP=0,sgZ=0,hipSg=0,hipSet=false,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
+  let raf=0,base=null,zeroed=false,kScan=0,kLast=0,dblAt=0,usedDbl=false,AX=null,HA=null,Pmax=1,PS={},doneT=0,topH=0,topP=0,sgZ=0,hipSg=Math.sign(store.get('hipVote',0)),hipVote=store.get('hipVote',0),hipSet=false,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
   const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
   // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
   // ideal hip turn for a given hand position. Downswing: the pelvis turns back first (tour: ~50 ms before the club) and stays ahead,
@@ -1673,7 +1673,10 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     if(!sgZ&&Math.abs(hz)>30)sgZ=Math.sign(hz);
     let hv=AX&&HA?HA.acc:ang;if(h.role==='club')hv*=.6; // the club also hinges ~90° at the wrists: scale to lead-arm degrees
     // hips: their turn direction is learnt from the belt itself, on every backswing (hips always turn the same way as the hands going back)
-    const hr=twistZ(qmul(lb.q,qconj(base.b)));if(AX&&!hipSet&&hv>40&&Math.abs(hr)>4){hipSg=Math.sign(hr);hipSet=true}
+    const hr=twistZ(qmul(lb.q,qconj(base.b)));
+    // vote once per backswing, only when it's clearly a real turn (lead arm past parallel, belt turned 10°+); the running vote is kept between visits,
+    // so one odd swing (or a waggle, a step, picking up the club) can't flip the hips for the next ones
+    if(AX&&!hipSet&&hv>90&&Math.abs(hr)>10){hipSet=true;hipVote=clamp(hipVote+Math.sign(hr),-3,3);if(hipVote)hipSg=Math.sign(hipVote);store.set('hipVote',hipVote)}
     judge(hv,hr*(hipSg||sgZ||1),SH?SH.x*100:null)}
   function judge(h0,p0,s0){const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
     let hand=unw(h0,prevH),hip=unw(p0,prevP);prevH=hand;prevP=hip;
@@ -1744,17 +1747,17 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       <div class="card" style="padding:12px 6px 6px;overflow:hidden;position:relative"><video id="lvV" playsinline muted hidden style="position:absolute;right:10px;top:40px;width:64px;height:86px;object-fit:cover;border-radius:10px;transform:scaleX(-1);opacity:.9"></video><svg id="lvSvg" viewBox="0 0 320 352" role="img" aria-label="Live ring: your hands on the outer track and your hips on the inner track, from 6 o'clock up the left side going back. Amber marks the guide."></svg></div>
       <div id="lvMsg" style="text-align:center;font:700 18px/1.2 Plus Jakarta Sans,sans-serif;min-height:24px;margin:12px 0 6px;color:#6E746B">${needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors'}</div>
       <div class="lvchips"><div id="lvC_s"><span>Start</span><b>–</b></div><div id="lvC_t"><span>Turn</span><b>–</b></div><div id="lvC_d"><span>Down</span><b>–</b></div></div>
-      <div class="btns" style="margin-top:12px"><button class="btn pri big" id="lvRh" style="flex:1">▶ Follow the rhythm</button><button class="btn pri big" id="lvRv" style="flex:1.4" hidden>Review</button><button class="btn tog" id="lvVoice">Voice</button></div>
+      <div class="btns" style="margin-top:12px"><button class="btn pri big" id="lvRh" style="flex:1">▶ Follow the rhythm</button><button class="btn pri big" id="lvRv" style="flex:1.4" hidden>Review</button><button class="btn tog" id="lvVoice">Voice</button></div><button class="btn" id="lvFlip" style="width:100%;margin-top:8px;font-size:13px">Hips going the wrong way? Flip hips</button>
       <div class="lbl" style="font-size:12px;margin-top:10px">Outer track: your lead hand. Inner track: your hips. Both start at the bottom and turn up the left side going back. Amber is the guide: where your hips should be, and in Follow the rhythm where both should be right now, with a beep at the start, the top and impact. In Your pace you can also tap the club head on the mat twice at address: the dials zero at once (two quick beeps) and stay put until you swing. With Your pace there's no set timing: you swing when you like and the sounds follow you. A low tick means let the hips turn, a rising two-tone near the top means start down with the hips, a high note means now the hands, and the top note is where the strike should be for a 3:1 tempo. Belt sensor at the buckle, hand sensor on the back of the lead hand. Hold still for a second at address, then swing.</div>`;
     const sb=null;$('lvRh').onclick=()=>{VOICE.unlock();if(pace===3){OWN.on?OWN.halt():OWN.start();return}RH.on?RH.halt():RH.start()};$('lvRv').onclick=()=>{RH.on?RH.stop():RH.report()};RH.sync();
     const syncP=()=>el.querySelectorAll('[data-lvp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lvp===pace));el.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{pace=+b.dataset.lvp;syncP();if(OWN.on&&pace!==3){OWN.on=false;OWN.c=null}if(RH.on){RH.on=false;if(pace===3)RH.halt();else RH.start()}if(pace===3&&!OWN.on){VOICE.unlock();OWN.start()}const e=$('lvRh');if(e&&!RH.on&&!OWN.on){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}});syncP();
     const syncS=()=>{el.querySelectorAll('[data-lvs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lvs===src));if(sb)sb.hidden=src==='cam'};
-    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;zeroed=false;camBase=null;SH=null;sg=0;sgZ=0;hipSg=0;sgP=0;sgS=0;chip();
+    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;zeroed=false;camBase=null;SH=null;sg=0;sgZ=0;sgP=0;sgS=0;chip();
       if(src==='cam'){$('lvMsg').textContent='Starting the camera…';try{await CAM.start();$('lvMsg').textContent='Stand face-on, whole body in view. Hold still at address';$('lvMsg').style.color='#6E746B'}catch(e){CAM.stop();$('lvMsg').textContent=e&&e.name==='NotAllowedError'?'Camera access was refused.':(e&&e.message||'The camera couldn’t start.');$('lvMsg').style.color='#E2812C'}}
-      else{CAM.stop();$('lvMsg').textContent=needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors';$('lvMsg').style.color='#6E746B'}});syncS();$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};
-    if(S.mode!=='seq')setMode('seq');ph='wait';base=null;zeroed=false;sg=0;sgZ=0;hipSg=0;stop();raf=requestAnimationFrame(tick)}
+      else{CAM.stop();$('lvMsg').textContent=needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors';$('lvMsg').style.color='#6E746B'}});syncS();$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};$('lvFlip').onclick=()=>{const cur_=hipSg||sgZ||1;hipSg=-cur_;hipVote=3*hipSg;store.set('hipVote',hipVote);prevP=null;toast('Hips flipped')};
+    if(S.mode!=='seq')setMode('seq');ph='wait';base=null;zeroed=false;sg=0;sgZ=0;stop();raf=requestAnimationFrame(tick)}
   function stop(){if(raf)cancelAnimationFrame(raf);raf=0;CAM.stop();RH.on=false;OWN.on=false}
-  return{open,stop,_rh:RH,_own:OWN,_dbg:()=>({usedDbl,dblAt,ph})}})();
+  return{open,stop,_rh:RH,_own:OWN,_dbg:()=>({usedDbl,dblAt,ph,hand:cur&&Math.round(cur.hand),hip:cur&&Math.round(cur.hip),hipSg,hipVote})}})();
 window.__LIVE=LIVE;
 window.__M3D=M3D;window.__TT=TT;
 /* ============ video analysis (on device) ============ */
