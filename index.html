@@ -1495,7 +1495,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
             const sw=Math.abs(l[11].x-l[12].x)*W;if(sw>10){const sx=((l[23].x+l[24].x)/2*W)/sw*40;this.s=this.s==null?sx:this.s+.4*(sx-this.s)}this.hist.push({t:ts,x:wx/W,y:wy/H});if(this.hist.length>60)this.hist.shift()}}
         if(v&&v.requestVideoFrameCallback)v.requestVideoFrameCallback(go);else setTimeout(go,33)};go()},
     quiet(now){const H=this.hist.filter(f=>f.t>now-800);if(H.length<6||now-this.seen>300)return false;const mx=Math.max(...H.map(f=>Math.hypot(f.x-H[0].x,f.y-H[0].y)));return mx<.02}};
-  let raf=0,base=null,zeroed=false,AX=null,sgZ=0,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
+  let raf=0,base=null,zeroed=false,AX=null,HA=null,sgZ=0,hipSg=0,hipSet=false,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
   const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
   // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
   // ideal hip turn for a given hand position. Downswing: the pelvis turns back first (tour: ~50 ms before the club) and stays ahead,
@@ -1615,7 +1615,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     $('rvSl').oninput=e=>{stop();pos=+e.target.value/1000;show()};$('rvPlay').onclick=play;pick(ri);return{stop,pick,show,_set:v=>{pos=v;show()}}}
   function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
   function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
-  function newBase(){OWN.c=null;AX=null;shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
+  function newBase(){OWN.c=null;AX=null;HA=null;hipSet=false;shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
   function tick(){raf=requestAnimationFrame(tick);if(!$('lvSvg')){stop();return}const now=performance.now();G=RH.tick(now);
     if(src==='cam'){if(!CAM.on||CAM.h==null||now-CAM.seen>600){draw(null);return}
       if(CAM.quiet(now)){if(!stillSince)stillSince=now;if(now-stillSince>800&&!zeroed){zeroed=true;camBase={h:CAM.h,p:CAM.p,s:CAM.s};newBase()}}else{stillSince=0;zeroed=false}
@@ -1635,10 +1635,17 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       if(quiet){SH.v=0;SH.x*=.9}}
     // hands: turn about the swing plane's own axis (learnt on each takeaway), so it works wherever the sensor sits: back of the hand or top of the club handle
     const qr=qmul(lh.q,qconj(base.h)),ang=2*Math.acos(Math.min(1,Math.abs(qr[0])))*R,hz=twistZ(qr);
-    if(!AX&&ang>25){const g_=qr[0]<0?-1:1,v=[qr[1]*g_,qr[2]*g_,qr[3]*g_],n=Math.hypot(...v)||1;AX=v.map(x=>x/n)}
+    // a waggle or fidget before the takeaway must not fix the axis: back near address without a real backswing = start over
+    if(ang<10&&(ph==='addr'||(ph==='back'&&hTop<50))){if(ph==='back')newBase();AX=null;HA=null}
+    const tw=(q,A)=>{const g_=q[0]<0?-1:1;return 2*Math.atan2(g_*(q[1]*A[0]+q[2]*A[1]+q[3]*A[2]),g_*q[0])*R};
+    if(!AX&&ang>25){const g_=qr[0]<0?-1:1,v=[qr[1]*g_,qr[2]*g_,qr[3]*g_],n=Math.hypot(...v)||1;AX=v.map(x=>x/n);HA={acc:tw(qr,AX),prev:lh.q,lt:lh.t}}
+    // after that, add up each small step's turn about the axis: a roll of the club about its own shaft (which lies in the plane) adds nothing
+    else if(AX&&HA){const bf=h.buf;let i=bf.length-1;while(i>0&&bf[i-1].t>HA.lt)i--;for(;i<bf.length;i++){const sm=bf[i];if(sm.t<=HA.lt)continue;HA.acc+=tw(qmul(sm.q,qconj(HA.prev)),AX);HA.prev=sm.q;HA.lt=sm.t}}
     if(!sgZ&&Math.abs(hz)>30)sgZ=Math.sign(hz);
-    let hv=AX?2*Math.atan2(qr[1]*AX[0]+qr[2]*AX[1]+qr[3]*AX[2],qr[0])*R:ang;if(h.role==='club')hv*=.6; // the club also hinges ~90° at the wrists: scale to lead-arm degrees
-    judge(hv,twistZ(qmul(lb.q,qconj(base.b)))*(sgZ||1),SH?SH.x*100:null)}
+    let hv=AX&&HA?HA.acc:ang;if(h.role==='club')hv*=.6; // the club also hinges ~90° at the wrists: scale to lead-arm degrees
+    // hips: their turn direction is learnt from the belt itself, on every backswing (hips always turn the same way as the hands going back)
+    const hr=twistZ(qmul(lb.q,qconj(base.b)));if(AX&&!hipSet&&hv>40&&Math.abs(hr)>4){hipSg=Math.sign(hr);hipSet=true}
+    judge(hv,hr*(hipSg||sgZ||1),SH?SH.x*100:null)}
   function judge(h0,p0,s0){const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
     let hand=unw(h0,prevH),hip=unw(p0,prevP);prevH=hand;prevP=hip;
     if(!sg&&Math.abs(hand)>30)sg=Math.sign(hand);const k=sg||1;hand*=k;
@@ -1703,10 +1710,10 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     const sb=null;$('lvRh').onclick=()=>{VOICE.unlock();if(pace===3){OWN.on?OWN.halt():OWN.start();return}RH.on?RH.halt():RH.start()};$('lvRv').onclick=()=>{RH.on?RH.stop():RH.report()};RH.sync();
     const syncP=()=>el.querySelectorAll('[data-lvp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lvp===pace));el.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{pace=+b.dataset.lvp;syncP();if(OWN.on&&pace!==3){OWN.on=false;OWN.c=null}if(RH.on){RH.on=false;if(pace===3)RH.halt();else RH.start()}if(pace===3&&!OWN.on){VOICE.unlock();OWN.start()}const e=$('lvRh');if(e&&!RH.on&&!OWN.on){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}});syncP();
     const syncS=()=>{el.querySelectorAll('[data-lvs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lvs===src));if(sb)sb.hidden=src==='cam'};
-    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;zeroed=false;camBase=null;SH=null;sg=0;sgZ=0;sgP=0;sgS=0;chip();
+    el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;zeroed=false;camBase=null;SH=null;sg=0;sgZ=0;hipSg=0;sgP=0;sgS=0;chip();
       if(src==='cam'){$('lvMsg').textContent='Starting the camera…';try{await CAM.start();$('lvMsg').textContent='Stand face-on, whole body in view. Hold still at address';$('lvMsg').style.color='#6E746B'}catch(e){CAM.stop();$('lvMsg').textContent=e&&e.name==='NotAllowedError'?'Camera access was refused.':(e&&e.message||'The camera couldn’t start.');$('lvMsg').style.color='#E2812C'}}
       else{CAM.stop();$('lvMsg').textContent=needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors';$('lvMsg').style.color='#6E746B'}});syncS();$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};
-    if(S.mode!=='seq')setMode('seq');ph='wait';base=null;zeroed=false;sg=0;sgZ=0;stop();raf=requestAnimationFrame(tick)}
+    if(S.mode!=='seq')setMode('seq');ph='wait';base=null;zeroed=false;sg=0;sgZ=0;hipSg=0;stop();raf=requestAnimationFrame(tick)}
   function stop(){if(raf)cancelAnimationFrame(raf);raf=0;CAM.stop();RH.on=false;OWN.on=false}
   return{open,stop,_rh:RH,_own:OWN}})();
 window.__LIVE=LIVE;
