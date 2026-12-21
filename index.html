@@ -611,7 +611,7 @@ function setSource(src){
 function setRole(s,r){const other=S.sensors.find(x=>x!==s&&x.role===r);if(other)other.role=s.role;s.role=r;if(S.source==='sim')store.set('simRoles',S.sensors.map(x=>x.role));else saveBle();S.state='idle';S.addr=null;renderAll()}
 
 /* ============ sync ============ */
-function startTapSync(){S.tapWait=performance.now();S.sync.msg='Hold all sensors together and tap them on a table…';if(S.source==='sim')sim.tapAt=performance.now()+400;renderAll()}
+function startTapSync(){S.tapWait=performance.now();S.sync.msg='Tap one sensor firmly on the other (or both on a table)…';if(S.source==='sim')sim.tapAt=performance.now()+400;renderAll()}
 // automatic sync: every reading is stamped with its arrival time on the phone (smoothed against Bluetooth bursts),
 // so once two or more sensors stream steadily for 3 s their clocks line up to roughly ±20 ms. A tap sync stays more exact.
 function autoSync(now){if(S.source==='sim'||S.tapWait)return;const on=S.sensors.filter(s=>s.status==='on');
@@ -621,10 +621,14 @@ function autoSync(now){if(S.source==='sim'||S.tapWait)return;const on=S.sensors.
   if(!S.sync.at&&now-S.autoSince>3000){S.sync={at:Date.now(),auto:true,msg:'Synced automatically, to about ±20 ms. Tap sync if you want the most exact timing.'};renderAll()}}
 function checkTap(){
   if(!S.tapWait)return;const now=performance.now(),on=S.sensors.filter(s=>s.status==='on');
-  const hits=on.map(s=>{const b=s.buf;for(let i=1;i<b.length;i++)if(b[i].t>S.tapWait&&Math.abs(b[i].am-b[i-1].am)>1.4)return b[i].t;return null});
-  if(hits.every(h=>h!=null)&&on.length>1){const ref=hits[0];on.forEach((s,i)=>{const d=hits[i]-ref;s.offset+=d;s.buf.forEach(x=>x.t-=d)});
-    const spread=Math.max(...hits)-Math.min(...hits);S.sync={at:Date.now(),msg:`Synced. Corrected up to ${Math.round(spread)} ms between sensors.`};S.tapWait=0;sim.tapAt=0;toast('Sensors synced');renderAll()}
-  else if(now-S.tapWait>6000){S.tapWait=0;S.sync.msg='No tap seen on every sensor. Try again with a firmer tap.';renderAll()}}
+  // per sensor: the biggest jolt since you pressed Tap sync, then the first sample that reached 60% of it (the start of that knock)
+  const hits=on.map(s=>{const b=s.buf;let mx=0;for(let i=1;i<b.length;i++)if(b[i].t>S.tapWait)mx=Math.max(mx,Math.abs(b[i].am-b[i-1].am));if(mx<.8)return null;
+    for(let i=1;i<b.length;i++)if(b[i].t>S.tapWait&&Math.abs(b[i].am-b[i-1].am)>=.6*mx)return b[i].t;return null});
+  if(on.length>1&&hits.every(h=>h!=null)&&now-Math.max(...hits)>500){const spread=Math.max(...hits)-Math.min(...hits);
+    if(spread>300){S.tapWait=0;sim.tapAt=0;S.sync.msg=`The knock didn’t line up on both sensors (${Math.round(spread)} ms apart). Hold them still, then give one firm tap.`;renderAll();return}
+    const ref=hits[0];on.forEach((s,i)=>{const d=hits[i]-ref;s.offset+=d;s.buf.forEach(x=>x.t-=d)});
+    S.sync={at:Date.now(),msg:`Synced by tap. Corrected ${Math.round(spread)} ms between sensors.`};S.tapWait=0;sim.tapAt=0;toast('Sensors synced');renderAll()}
+  else if(now-S.tapWait>8000){S.tapWait=0;sim.tapAt=0;S.sync.msg='No knock seen on every sensor. Tap one sensor firmly on the other, or both on a table.';renderAll()}}
 function recheckImpact(W){ // arm sensors both see the ball strike; compare their spike times
   const h=byRole('hand'),f=byRole('forearm');if(!h||!f)return;
   const spk=s=>{const b=s.buf;let best=null,bd=0;for(let i=1;i<b.length;i++)if(b[i].t>W[0]&&b[i].t<W[1]){const d=Math.abs(b[i].am-b[i-1].am);if(d>bd){bd=d;best=b[i].t}}return bd>2.5?best:null};
@@ -2170,7 +2174,7 @@ function renderSheet(){
       ${s.kind==='ble'&&(s.status==='off'||(s.status==='reconnecting'&&s.recSince&&Date.now()-s.recSince>12000))?`${s.status==='reconnecting'?`<div class="lbl" style="color:#E2812C">${esc(s.name)} isn’t answering. Switch it off and on again, then tap Reconnect.</div>`:''}<button class="btn" data-rc="${i}">Reconnect ${esc(s.name)}</button>`:''}`).join('')}
    ${!sim_?`<button class="btn pri" id="addBle" ${S.sensors.length>=3?'disabled':''}>Add sensor</button><div class="lbl">Turn the sensor on, then pick it from the list. Its body position is remembered next time.</div>`:''}
    <div class="card"><div class="row"><div><b>Sync</b><div class="lbl">${esc(S.sync.msg||(S.sync.at?'Synced':'Not synced yet'))}</div>${S.lastRecheck?`<div class="lbl">${esc(S.lastRecheck)}</div>`:''}</div><button class="btn ${S.sync.at?'':'pri'}" id="tapBtn">Tap sync</button></div>
-     <div class="lbl" style="margin-top:6px">${S.source==='sim'?'':'Sensors sync by themselves a few seconds after they connect. '}For the most exact timing, hold all sensors together and tap them once on a table. In wrist mode the ball strike re-checks sync on every swing.</div></div>
+     <div class="lbl" style="margin-top:6px">${S.source==='sim'?'':'Sensors sync by themselves a few seconds after they connect. '}For the most exact timing, press Tap sync, then knock one sensor firmly against the other once (or both on a table). Keep them still just before and after. In wrist mode the ball strike re-checks sync on every swing.</div></div>
    <div class="card"><div class="row"><div><b>Wrist neutral</b><div class="lbl">${S.neutral?'Set':'Not set'}. Hand flat, in line with the forearm, hold 1 s.</div></div><button class="btn" id="neuBtn2">Set neutral</button></div></div>
    ${sim_?`<div class="card"><b>Simulated swing quality</b><div class="lbl">Left is your current swing faults, right is a tour-like move.</div>
      <input type="range" min="0" max="1" step="0.05" value="${S.skill}" id="skill" aria-label="Simulated swing quality"><div class="row lbl"><span>My faults</span><span>Tour-like</span></div></div>`:''}
