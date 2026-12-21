@@ -213,7 +213,7 @@ h2.big{font:700 22px/1.2 'Plus Jakarta Sans',sans-serif;margin-top:4px}
 .lvchips{display:flex;gap:6px;margin:4px 0 10px}.lvchips div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center;background:#F3F5F7}.lvchips span{display:block;font-size:11px;color:#6E746B;text-transform:uppercase;letter-spacing:.5px}.lvchips b{font:700 14px 'Plus Jakarta Sans',sans-serif}
 .csins{margin-top:8px;font-size:14px;color:#4A5560;background:#F3F5F7;border-radius:12px;padding:10px 12px}.cssw em{font-style:normal;color:#13241B;font-weight:600;margin-right:8px}
 .csrows{display:flex;flex-direction:column;gap:6px;margin-top:12px}.csrow{display:grid;grid-template-columns:1fr auto;align-items:baseline;background:#F3F5F7;border-radius:12px;padding:8px 12px}.csrow b{font:700 18px 'Plus Jakarta Sans',sans-serif}.csrow small{grid-column:1/3;color:#6E746B;font-size:12px}
-.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.strk{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F5F7;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px}.strk span{color:#6E746B}.strk b{font-weight:700;text-align:right}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
+.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.strk{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F5F7;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px}.strk span{color:#6E746B}.strk b{font-weight:700;text-align:right}.sens{transition:background .15s,box-shadow .15s}.sens.mv{background:#E6F4EE;box-shadow:inset 0 0 0 2px #0B6E4F}.mvtag{display:none;margin-right:6px;font-size:11px;font-weight:700;color:#fff;background:#0B6E4F;border-radius:999px;padding:2px 8px;vertical-align:2px;opacity:0;transition:opacity .15s}.sens.mv .mvtag{display:inline-block;opacity:1}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
 .cap{position:fixed;inset:0;z-index:31;background:#000;display:flex;flex-direction:column}
 .cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .capguide{position:absolute;left:22%;right:22%;top:12%;bottom:16%;border:2px dashed rgba(255,255,255,.35);border-radius:28px;pointer-events:none}
@@ -583,16 +583,18 @@ async function bleAdd(){
       s=makeSensor({id:dev.id,name:dev.name||'WT sensor',kind:'ble',role:saved?saved.role:free||'belt'});S.sensors.push(s)}
     s.device=dev;saveBle();bleConnect(s)}catch(e){if(e&&e.name!=='NotFoundError')toast('Bluetooth: '+e.message)}}
 async function bleConnect(s){
-  if(!s.device)return;s.status='connecting';renderAll();
+  if(!s.device)return;if(s.status!=='reconnecting'||!s.recSince)s.recSince=Date.now();s.status='connecting';renderAll();
+  // after a page reload the old link can linger: drop it before connecting again
+  if((s.fails||0)>=1){try{s.device.gatt.connected&&s.device.gatt.disconnect()}catch(e){}await new Promise(r=>setTimeout(r,300))}
   if(!s.bound){s.bound=1;s.device.addEventListener('gattserverdisconnected',()=>{if(s.removed)return;s.status='reconnecting';renderAll();s.retry=Math.min(8000,(s.retry||500)*2);setTimeout(()=>bleConnect(s),s.retry)})}
   try{const srv=await s.device.gatt.connect(),svc=await srv.getPrimaryService(SVC);
     s.wr=await svc.getCharacteristic(WRITE);const nt=await svc.getCharacteristic(NOTIFY);
-    nt.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,now=performance.now();decodePackets(s,new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).forEach(p=>onPacket(s,now,p))});
+    if(!nt.__gs){nt.__gs=1;nt.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value,now=performance.now();decodePackets(s,new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).forEach(p=>onPacket(s,now,p))})}
     await nt.startNotifications();
     await bleConfig(s);
-    s.status='on';s.retry=500;s.tEst=null;renderAll();
+    s.status='on';s.retry=500;s.fails=0;s.recSince=0;s.tEst=null;renderAll();
     setTimeout(()=>bleWrite(s,READ_BATT),400);clearInterval(s.battTimer);s.battTimer=setInterval(()=>{if(s.status==='on'&&s.wr)bleWrite(s,READ_BATT)},60000)}
-  catch(e){s.status='reconnecting';renderAll();s.retry=Math.min(8000,(s.retry||500)*2);setTimeout(()=>{if(!s.removed&&s.status!=='on')bleConnect(s)},s.retry)}}
+  catch(e){s.fails=(s.fails||0)+1;s.status='reconnecting';renderAll();s.retry=Math.min(8000,(s.retry||500)*2);setTimeout(()=>{if(!s.removed&&s.status!=='on')bleConnect(s)},s.retry)}}
 async function bleWrite(s,arr){try{const d=new Uint8Array(arr);if(s.wr.writeValueWithoutResponse)await s.wr.writeValueWithoutResponse(d);else await s.wr.writeValue(d)}catch(e){}}
 function saveBle(){store.set('ble',S.sensors.filter(s=>s.kind==='ble').map(s=>({id:s.id,name:s.name,role:s.role})))}
 async function bleRestore(){
@@ -2075,16 +2077,19 @@ function renderAll(){const pk=$('park');pk.appendChild($('live'));pk.appendChild
 /* ============ sensors sheet ============ */
 function openSheet(){$('scrim').hidden=false;renderSheet();setTimeout(()=>{const b=$('sheet').querySelector('button');if(b)b.focus()},30)}
 function closeSheet(){$('scrim').hidden=true;$('sensBtn').focus()}
+// while the Sensors sheet is open, light up the row of any sensor that is being moved (to tell identical sensors apart)
+function sheetMotion(){if(sheetMotion.on)return;sheetMotion.on=true;const step=()=>{const rows=$('scrim').hidden?[]:document.querySelectorAll('#sheet [data-mvrow]');if(!rows.length){sheetMotion.on=false;return}
+  const now=performance.now();rows.forEach(r=>{const s=S.sensors[+r.dataset.mvrow];let mv=false;if(s&&s.status==='on'&&s.buf.length){const b=s.buf;for(let i=b.length-1;i>=0&&i>b.length-40;i--){if(b[i].gm>45&&now-b[i].t<350){mv=true;break}}}r.classList.toggle('mv',mv)});requestAnimationFrame(step)};requestAnimationFrame(step)}
 function renderSheet(){
   const el=$('sheet'),sim_=S.source==='sim',stTxt={on:'streaming',off:'not connected',connecting:'connecting…',reconnecting:'reconnecting…'};
   const opts=r=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===r?'selected':''}>${v}</option>`).join('');
   el.innerHTML=`<div class="row"><h2 id="sheetTitle">Sensors</h2><button class="btn" id="closeSh">Done</button></div>
    <div class="seg" role="group" aria-label="Sensor source"><button data-src="sim" aria-pressed="${sim_}">Simulated</button><button data-src="ble" aria-pressed="${!sim_}">Real sensors</button></div>
    ${!sim_&&!bleOk()?`<div class="need"><b>Bluetooth isn't available here.</b><div class="lbl" style="margin-top:4px">${inFrame?'This viewer blocks Bluetooth. Open the standalone copy of this page in the Bluefy browser on your iPhone.':'Open this page in the Bluefy browser on iPhone, or Chrome on Android or desktop.'}</div></div>`:''}
-   ${S.sensors.map((s,i)=>`<div class="sens"><span class="dot ${s.status==='on'?'g':s.status==='off'?'':'a'}"></span>
-      <div><div class="nm">${esc(s.name)}</div><div class="meta">${stTxt[s.status]||s.status}${s.status==='on'&&s.hz?` · ${s.hz} Hz`:''}${S.sync.at&&s.status==='on'?` · offset ${Math.round(s.offset)} ms`:''}</div>${s.kind==='ble'?battTag(s):''}</div>
+   ${S.sensors.map((s,i)=>`<div class="sens" data-mvrow="${i}"><span class="dot ${s.status==='on'?'g':s.status==='off'?'':'a'}"></span>
+      <div><div class="nm">${esc(s.name)}</div><div class="meta"><span class="mvtag" data-mv="${i}">moving</span>${S.sensors.filter(x=>x.name===s.name).length>1&&s.id?`#${esc(String(s.id).replace(/[^A-Za-z0-9]/g,'').slice(-4))} · `:''}${stTxt[s.status]||s.status}${s.status==='on'&&s.hz?` · ${s.hz} Hz`:''}${S.sync.at&&s.status==='on'?` · offset ${Math.round(s.offset)} ms`:''}</div>${s.kind==='ble'?battTag(s):''}</div>
       <div style="display:flex;gap:6px"><select aria-label="Body position for ${esc(s.name)}" data-role="${i}">${opts(s.role)}</select>${s.kind==='ble'?`<button class="btn" data-x="${i}" aria-label="Forget ${esc(s.name)}">✕</button>`:''}</div></div>
-      ${s.kind==='ble'&&s.status==='off'?`<button class="btn" data-rc="${i}">Reconnect ${esc(s.name)}</button>`:''}`).join('')}
+      ${s.kind==='ble'&&(s.status==='off'||(s.status==='reconnecting'&&s.recSince&&Date.now()-s.recSince>12000))?`${s.status==='reconnecting'?`<div class="lbl" style="color:#E2812C">${esc(s.name)} isn’t answering. Switch it off and on again, then tap Reconnect.</div>`:''}<button class="btn" data-rc="${i}">Reconnect ${esc(s.name)}</button>`:''}`).join('')}
    ${!sim_?`<button class="btn pri" id="addBle" ${S.sensors.length>=3?'disabled':''}>Add sensor</button><div class="lbl">Turn the sensor on, then pick it from the list. Its body position is remembered next time.</div>`:''}
    <div class="card"><div class="row"><div><b>Sync</b><div class="lbl">${esc(S.sync.msg||(S.sync.at?'Synced':'Not synced yet'))}</div>${S.lastRecheck?`<div class="lbl">${esc(S.lastRecheck)}</div>`:''}</div><button class="btn ${S.sync.at?'':'pri'}" id="tapBtn">Tap sync</button></div>
      <div class="lbl" style="margin-top:6px">Hold all sensors together and tap them once on a table. In wrist mode the ball strike re-checks sync on every swing.</div></div>
@@ -2101,7 +2106,7 @@ function renderSheet(){
   el.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>setSource(b.dataset.src));
   el.querySelectorAll('[data-role]').forEach(sel=>sel.onchange=()=>setRole(S.sensors[+sel.dataset.role],sel.value));
   el.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const s=S.sensors[+b.dataset.x];s.removed=true;try{s.device&&s.device.gatt.disconnect()}catch(e){}S.sensors.splice(+b.dataset.x,1);saveBle();renderAll()});
-  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{const s=S.sensors[+b.dataset.rc];if(s.device)bleConnect(s);else bleAdd()});
+  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{const s=S.sensors[+b.dataset.rc];s.fails=Math.max(1,s.fails||0);if(s.device)bleConnect(s);else bleAdd()});sheetMotion();
   el.querySelectorAll('[data-flip]').forEach(c=>c.onchange=()=>{S.flip[c.dataset.flip]=c.checked;store.set('flip',S.flip)});
   const ab=$('addBle');if(ab)ab.onclick=bleAdd;$('tapBtn').onclick=startTapSync;$('neuBtn2').onclick=startNeutral;
   const sk=$('skill');if(sk)sk.oninput=()=>{S.skill=+sk.value;store.set('skill',S.skill)}}
