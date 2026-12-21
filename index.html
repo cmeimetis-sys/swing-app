@@ -213,7 +213,7 @@ h2.big{font:700 22px/1.2 'Plus Jakarta Sans',sans-serif;margin-top:4px}
 .lvchips{display:flex;gap:6px;margin:4px 0 10px}.lvchips div{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center;background:#F3F5F7}.lvchips span{display:block;font-size:11px;color:#6E746B;text-transform:uppercase;letter-spacing:.5px}.lvchips b{font:700 14px 'Plus Jakarta Sans',sans-serif}
 .csins{margin-top:8px;font-size:14px;color:#4A5560;background:#F3F5F7;border-radius:12px;padding:10px 12px}.cssw em{font-style:normal;color:#13241B;font-weight:600;margin-right:8px}
 .csrows{display:flex;flex-direction:column;gap:6px;margin-top:12px}.csrow{display:grid;grid-template-columns:1fr auto;align-items:baseline;background:#F3F5F7;border-radius:12px;padding:8px 12px}.csrow b{font:700 18px 'Plus Jakarta Sans',sans-serif}.csrow small{grid-column:1/3;color:#6E746B;font-size:12px}
-.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.strk{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F5F7;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px}.strk span{color:#6E746B}.strk b{font-weight:700;text-align:right}.sens{transition:background .15s,box-shadow .15s}.sens.mv{background:#E6F4EE;box-shadow:inset 0 0 0 2px #0B6E4F}.mvtag{display:none;margin-right:6px;font-size:11px;font-weight:700;color:#fff;background:#0B6E4F;border-radius:999px;padding:2px 8px;vertical-align:2px;opacity:0;transition:opacity .15s}.sens.mv .mvtag{display:inline-block;opacity:1}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
+.cslist{display:flex;flex-direction:column;gap:4px;max-height:30vh;overflow:auto}.cssw{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#F3F5F7;font-size:13px}.cssw.best{box-shadow:inset 0 0 0 1px #0B6E4F}.cssw b{width:18px;color:#6E746B}.cssw span{width:44px;font-weight:700}.cssw i{width:12px;height:12px;border-radius:50%}.strk{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F5F7;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14px}.strk span{color:#6E746B}.strk b{font-weight:700;text-align:right}.sens{transition:background .15s,box-shadow .15s}.sens.mv{background:#E6F4EE;box-shadow:inset 0 0 0 2px #0B6E4F}.mvtag{display:none;margin-right:6px;font-size:11px;font-weight:700;color:#fff;background:#0B6E4F;border-radius:999px;padding:2px 8px;vertical-align:2px;opacity:0;transition:opacity .15s}.sens.mv .mvtag{display:inline-block;opacity:1}.owsw{background:#F3F5F7;border-radius:14px;padding:10px 12px;margin-bottom:8px}.owh{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}.owc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px}.owc span{display:block;color:#6E746B;font-size:11px}.owp{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px;text-align:center;font-size:11px}.owp i{display:block;width:10px;height:10px;border-radius:50%;margin:0 auto 2px}.owp span{display:block;font-weight:700;color:#13241B}.owp small{color:#6E746B}.cssw .cssnd{text-decoration:none;font-weight:700;font-size:12px}.cssw small{margin-left:auto;color:#8A938C;font-size:11px}
 .cap{position:fixed;inset:0;z-index:31;background:#000;display:flex;flex-direction:column}
 .cap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .capguide{position:absolute;left:22%;right:22%;top:12%;bottom:16%;border:2px dashed rgba(255,255,255,.35);border-radius:28px;pointer-events:none}
@@ -1495,7 +1495,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
             const sw=Math.abs(l[11].x-l[12].x)*W;if(sw>10){const sx=((l[23].x+l[24].x)/2*W)/sw*40;this.s=this.s==null?sx:this.s+.4*(sx-this.s)}this.hist.push({t:ts,x:wx/W,y:wy/H});if(this.hist.length>60)this.hist.shift()}}
         if(v&&v.requestVideoFrameCallback)v.requestVideoFrameCallback(go);else setTimeout(go,33)};go()},
     quiet(now){const H=this.hist.filter(f=>f.t>now-800);if(H.length<6||now-this.seen>300)return false;const mx=Math.max(...H.map(f=>Math.hypot(f.x-H[0].x,f.y-H[0].y)));return mx<.02}};
-  let raf=0,base=null,zeroed=false,AX=null,HA=null,sgZ=0,hipSg=0,hipSet=false,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
+  let raf=0,base=null,zeroed=false,AX=null,HA=null,Pmax=1,PS={},doneT=0,topH=0,topP=0,sgZ=0,hipSg=0,hipSet=false,sg=0,prevH=null,prevP=null,stillSince=0,ph='wait',hTop=0,hipTop=0,hTopT=0,hipMaxT=0,lastMsg='',msgT=0,flash=0,flashC='',checks={},trailH=[],trailP=[];
   const TOL=10,Rr=Math.PI/180,ease=x=>.5-.5*Math.cos(Math.PI*clamp(x,0,1));
   // ideal hip turn for a given hand position (same model as the replay's yellow ghost)
   // ideal hip turn for a given hand position. Downswing: the pelvis turns back first (tour: ~50 ms before the club) and stays ahead,
@@ -1523,10 +1523,29 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       if(ph!=='back'&&!c.tTop&&hTopT){c.tTop=hTopT;c.back=(hTopT-c.t0)/1000;c.impAt=hTopT+c.back*1000/3}
       if(c.impAt&&!c.imp&&now>=c.impAt){c.imp=1;beep(1320,.12);this.flag('strike','#0B6E4F')}
       if(c.tTop&&!c.tImp&&hand<5)c.tImp=now;
-      if(ph==='done'&&!c.saved&&c.tImp){c.saved=1;const down=(c.tImp-c.tTop)/1000;this.reps.push({back:c.back,down,ratio:c.back/Math.max(.05,down),hipsFirst:checks.leadOk!=null?!!checks.leadOk:!!c.hipsFirst,err:Math.round(c.tImp-c.impAt)});
+      if(ph==='done'&&!c.saved&&c.tImp){c.saved=1;const down=(c.tImp-c.tTop)/1000;this.reps.push({early:!!checks.early,hipTop:Math.round(hipTop),Ps:JSON.parse(JSON.stringify(PS)),back:c.back,down,ratio:c.back/Math.max(.05,down),hipsFirst:checks.leadOk!=null?!!checks.leadOk:!!c.hipsFirst,err:Math.round(c.tImp-c.impAt)});
         this.expTop=Math.round(this.expTop*.7+hTop*.3);store.set('ownTop',this.expTop);RH.sync()}},
     report(){const r=this.reps;if(!r.length){say('No full swing came through','#E2812C');return}const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,ra=avg(r.map(x=>x.ratio)),hf=r.filter(x=>x.hipsFirst).length,er=avg(r.map(x=>Math.abs(x.err)));
-      const m=`${r.length} swing${r.length>1?'s':''} · tempo ${ra.toFixed(1)}:1 · hips first ${hf} of ${r.length} · strike ${Math.round(er)} ms off the beep`;say(m,ra>2.6&&ra<3.4&&hf===r.length?'#0B6E4F':'#E2812C');toast(m)}};
+      say(`${r.length} swing${r.length>1?'s':''} · tempo ${ra.toFixed(1)}:1 · hips first ${hf} of ${r.length}`,'#6E746B');ownReview(r)}};
+  // review after Your pace: what went wrong, swing by swing, and the one thing to fix first
+  function ownReview(r){const G_='#0B6E4F',A_='#E2812C',R_='#E5533D',n=r.length,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+    const st=x=>x.early?['Hips first',R_]:['Hands first',G_],tu=x=>x.hipTop<35?[`Short ${x.hipTop}°`,A_]:x.hipTop>58?[`Too much ${x.hipTop}°`,A_]:[`Good ${x.hipTop}°`,G_],dn=x=>x.hipsFirst?['Hips led',G_]:['Arms led',R_],
+      te=x=>[`${x.ratio.toFixed(1)}:1`,Math.abs(x.ratio-3)<=.4?G_:Math.abs(x.ratio-3)<=.8?A_:R_],sk=x=>[`${x.err>0?'+':''}${x.err} ms`,Math.abs(x.err)<=60?G_:Math.abs(x.err)<=150?A_:R_];
+    const F=[{k:'down',bad:r.filter(x=>!x.hipsFirst).length,t:'Start the downswing with the hips',w:'Your arms started down before your hips. At the two-tone near the top, bump the belt buckle toward the target first, and let the hands follow on the high note.'},
+      {k:'start',bad:r.filter(x=>x.early).length,t:'Hands and chest start the swing',w:'Your hips turned before the hands moved. Push the club away with chest and arms first; the hips join at the low tick.'},
+      {k:'turn',bad:r.filter(x=>x.hipTop<35||x.hipTop>58).length,t:r.filter(x=>x.hipTop>58).length>=r.filter(x=>x.hipTop<35).length?'Turn the hips a little less':'Turn the hips a little more',w:'Aim for about 45° of hip turn at the top.'},
+      {k:'tempo',bad:r.filter(x=>Math.abs(x.ratio-3)>.6).length,t:avg(r.map(x=>x.ratio))<3?'Slow the backswing, keep the downswing':'Quicker from the top',w:'A tour tempo is about 3:1: backswing three times as long as the downswing. Hit the ball on the top note.'}].sort((a,b)=>b.bad-a.bad);
+    const fx=F[0].bad?F[0]:null,PK=[2,3,4,5,6,7],pc=(p)=>p?Math.abs(p.hip-p.want)<=12?G_:Math.abs(p.hip-p.want)<=22?A_:R_:'#C9D1D6';
+    const chip=([t,c])=>`<b style="color:${c}">${t}</b>`;
+    $('sheet').innerHTML=`<div class="row"><h2 id="sheetTitle">Your pace · ${n} swing${n>1?'s':''}</h2><button class="btn" id="owX">Done</button></div>
+      <div class="sesst"><div><span>Tempo</span><b>${avg(r.map(x=>x.ratio)).toFixed(1)}<small>:1</small></b></div><div><span>Hips led</span><b>${r.filter(x=>x.hipsFirst).length}<small>/${n}</small></b></div><div><span>Hands first</span><b>${r.filter(x=>!x.early).length}<small>/${n}</small></b></div><div><span>Strike</span><b>${Math.round(avg(r.map(x=>Math.abs(x.err))))}<small> ms</small></b></div></div>
+      ${fx?`<div class="onefix ${fx.bad>n/2?'':'a'}" style="margin:12px 0"><div class="eyb">Fix this first · ${fx.bad} of ${n} swings</div><div class="t">${fx.t}</div><div class="w">${fx.w}</div></div>`:`<div class="onefix g" style="margin:12px 0"><div class="eyb">Every check held</div><div class="t">Keep it going</div></div>`}
+      <div class="lbl" style="margin:8px 0 6px">Each swing <span style="float:right">hips at each position · green = on the guide</span></div>
+      ${r.map((x,i)=>`<div class="owsw"><div class="owh"><span>Swing ${i+1}</span>${chip(te(x))}</div>
+        <div class="owc"><div><span>Start</span>${chip(st(x))}</div><div><span>Turn</span>${chip(tu(x))}</div><div><span>Down</span>${chip(dn(x))}</div><div><span>Strike</span>${chip(sk(x))}</div></div>
+        <div class="owp">${PK.map(k=>{const p=x.Ps&&x.Ps[k];return`<div title="${p?`hips ${p.hip}°, guide ${p.want}°`:'not reached'}"><i style="background:${pc(p)}"></i><span>P${k}</span><small>${p?p.hip+'°':'–'}</small></div>`}).join('')}</div></div>`).join('')}
+      <button class="btn pri big" id="owOk" style="width:100%;margin-top:12px">Done</button>`;
+    $('scrim').hidden=false;$('owX').onclick=$('owOk').onclick=()=>{$('scrim').hidden=true}}
   const RH={on:false,t0:0,gap:4.2,reps:[],last:-1,cb:0,
     // a rep counts only if the hands really moved (not sensors sitting still, not simulated idle data)
     valid(r){if(!r||r.n<8)return false;const H=r.fr.map(q=>q.h).filter(v=>v!=null);return H.length>8&&Math.max(...H)-Math.min(...H)>=60},
@@ -1615,7 +1634,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     $('rvSl').oninput=e=>{stop();pos=+e.target.value/1000;show()};$('rvPlay').onclick=play;pick(ri);return{stop,pick,show,_set:v=>{pos=v;show()}}}
   function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
   function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
-  function newBase(){OWN.c=null;AX=null;HA=null;hipSet=false;shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
+  function newBase(){OWN.c=null;AX=null;HA=null;Pmax=1;PS={};doneT=0;topH=0;topP=0;hipSet=false;shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
   function tick(){raf=requestAnimationFrame(tick);if(!$('lvSvg')){stop();return}const now=performance.now();G=RH.tick(now);
     if(src==='cam'){if(!CAM.on||CAM.h==null||now-CAM.seen>600){draw(null);return}
       if(CAM.quiet(now)){if(!stillSince)stillSince=now;if(now-stillSince>800&&!zeroed){zeroed=true;camBase={h:CAM.h,p:CAM.p,s:CAM.s};newBase()}}else{stillSince=0;zeroed=false}
@@ -1661,7 +1680,13 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       else{chip('d',ld>=15?`Hips led · ${ld} ms`:'Hips led','#0B6E4F');say(ld>=15?`✓ Hips started down ${ld} ms before the hands`:'✓ Hips led the way down','#0B6E4F',[1100,.12])}}
     if(ph==='down'&&hand<-40){ph='done';if(!sgS&&s0!=null&&Math.abs(s0-shTop)>3){sgS=Math.sign(s0-shTop);shift=s0*sgS}}
     if(ph!=='addr'){trailH.push(hand);trailP.push(hip);if(trailH.length>30){trailH.shift();trailP.shift()}}
-    cur={hand,hip,shift,t:performance.now()};OWN.cue(hand,hip,cur.t);draw({hand,hip,shift,down:ph==='down'||ph==='done'})}
+    // P1–P10 from the lead-arm turn (0° at address, about 150° at the top): P2/P6/P8 shaft parallel ≈ ±35°, P3/P5 lead arm parallel ≈ 90°, P9 trail arm parallel ≈ -90°
+    const tnow=performance.now();if(ph==='done'&&!doneT)doneT=tnow;
+    if(ph==='back'&&hand>=topH){topH=hand;topP=hip}
+    if(ph!=='back'&&ph!=='addr'&&ph!=='wait'&&!PS[4]&&topH>60){if(Pmax<3)Pmax=3;PS[4]={hand:Math.round(topH),hip:Math.round(topP),want:Math.round(idealHip(topH,false)),t:hTopT};Pmax=Math.max(Pmax,4)}
+    let P=ph==='addr'||ph==='wait'?1:ph==='back'?(hand>=90?3:hand>=35?2:1):hand>90?4:hand>35?5:hand>5?6:hand>-35?7:hand>-90?8:hand>-130&&!(doneT&&tnow-doneT>450)?9:10;
+    if(ph==='back'&&P<Pmax)P=Pmax;if(P>Pmax){for(let k=Pmax+1;k<=P;k++)if(!PS[k])PS[k]={hand:Math.round(hand),hip:Math.round(hip),want:Math.round(idealHip(Math.max(0,Math.abs(hand)),k>4)),t:tnow};Pmax=P}
+    cur={hand,hip,shift,t:tnow,P:Pmax};OWN.cue(hand,hip,cur.t);draw({hand,hip,shift,down:ph==='down'||ph==='done',P:Pmax})}
   // one ring: hands on the outer track, hips on the inner one, both from 6 o'clock and turning up the left side going back; amber = the guide
   function draw(v){const svg=$('lvSvg');if(!svg)return;const f1=n=>n.toFixed(1),CX=160,CY=150,RO=124,RI=88,P=(r,a)=>{const t=(90+a)*Rr;return[CX+Math.cos(t)*r,CY+Math.sin(t)*r]};
     const arc=(r,a0,a1)=>{if(Math.abs(a1-a0)<.5)return'';const p0=P(r,a0),p1=P(r,a1),lg=Math.abs(a1-a0)>180?1:0,sw=a1>a0?1:0;return`M${f1(p0[0])} ${f1(p0[1])}A${r} ${r} 0 ${lg} ${sw} ${f1(p1[0])} ${f1(p1[1])}`};
@@ -1677,6 +1702,10 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       g+=`<path d="${arc(RI,0,hip)}" fill="none" stroke="#E2812C" stroke-width="14" stroke-linecap="round"/>`;const r2=P(RI,hip);g+=`<circle cx="${f1(r2[0])}" cy="${f1(r2[1])}" r="8" fill="#fff" stroke="#E2812C" stroke-width="4"/>`}
     if(G&&G.ph!=='count'){const a=P(RO,G.hand),b=P(RI,G.hip);g+=`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="13" fill="none" stroke="#E0912B" stroke-width="3.5"/><circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="11" fill="none" stroke="#E0912B" stroke-width="3.5"/>`}
     else if(v&&wantHip!=null){const b=P(RI,wantHip);g+=`<circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="10" fill="none" stroke="#E0912B" stroke-width="3" stroke-dasharray="4 3"/>`}
+    // P2–P9 ticks on the hands track
+    [[35,'P2'],[90,'P3'],[-35,'P8'],[-90,'P9']].forEach(([a,t])=>{const p0=P(RO-11,a),p1=P(RO+11,a),pl=P(RO+22,a);g+=`<line x1="${f1(p0[0])}" y1="${f1(p0[1])}" x2="${f1(p1[0])}" y2="${f1(p1[1])}" stroke="#B9C2C8" stroke-width="2"/><text x="${f1(pl[0])}" y="${f1(pl[1]+4)}" text-anchor="middle" font-size="10" font-weight="700" fill="#9AA096">${t==='P2'?'P2·6':t==='P3'?'P3·5':t}</text>`});
+    const PN=['','Address','Shaft parallel','Lead arm parallel','Top','Lead arm parallel','Shaft parallel','Impact','Shaft parallel','Trail arm parallel','Finish'];
+    if(v&&v.P)g+=`<text x="${CX}" y="${CY-34}" text-anchor="middle" font-size="13" font-weight="800" fill="#2F6FE0">P${v.P} · ${PN[v.P]}</text>`;
     // centre word
     let W='',w2='',wc='#13241B';
     if(G){W=G.ph==='count'?String(Math.ceil(G.left)):G.ph==='back'&&G.t<.45?'Go':G.ph==='back'?(G.t>PACE[pace].b-.25?'Top':'Back'):G.ph==='down'?'Down':'Finish';if(W==='Top'){wc='#E0912B';w2='wait for it…'}else if(G.ph==='count'){wc='#E0912B';w2='back to address'}else if(W==='Go'){wc='#0B6E4F';w2=''}else if(W==='Back')w2='slow and wide';else if(W==='Down')w2='hips first'}
