@@ -1507,6 +1507,26 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
   const latest=s=>s&&s.buf.length?s.buf[s.buf.length-1]:null;
   // ---- follow the rhythm: the ideal hands and hips play on the dials at a chosen pace; you copy them; we score how closely
   const PACE=[{l:'Slow',b:1.35,d:.45},{l:'Medium',b:1.05,d:.35},{l:'Tour',b:.9,d:.3}];let pace=0,cur=null;
+  // "Your pace": no fixed timing. The cues follow your own swing from the sensors:
+  // low tick = let the hips turn, two-tone = near the top: start down with the hips, high = now the hands, top note = strike (3:1 of your own backswing)
+  const OWN={on:false,reps:[],c:null,expTop:store.get('ownTop',120),
+    start(){audioOn();this.on=true;this.reps=[];this.c=null;const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}
+      say('Swing at your own pace. Listen for the cues','#E0912B');RH.sync()},
+    halt(){this.on=false;this.c=null;const e=$('lvRh');if(e){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}this.report()},
+    cue(hand,hip,now){if(!this.on||src!=='sens')return;if(ph==='addr'||ph==='wait'){this.c=null;return}const c=this.c||(this.c={t0:now,lh:hand,lt:now,v:0,vmax:0}),E=this.expTop;
+      (c.hist||(c.hist=[])).push([now,hand]);while(c.hist.length>2&&c.hist[0][0]<now-120)c.hist.shift();if(ph==='back'&&now-c.hist[0][0]>=60){c.v=(hand-c.hist[0][1])/((now-c.hist[0][0])/1000);c.vmax=Math.max(c.vmax,c.v)}
+      if(ph==='back'&&!c.hips&&hand>=.3*E){c.hips=1;beep(520,.08)}
+      if(!c.top&&(ph==='down'||hand>=1.25*E||(hand>.5*E&&c.vmax>60&&c.v<.4*c.vmax))){c.top=1;c.hip0=hip;beep(660,.07);setTimeout(()=>beep(880,.12),80);say('Hips! Start down','#E0912B')}
+      if(c.top&&!c.hands){if(ph!=='down'&&hip<Math.max(hipTop,c.hip0)-4){c.hands=1;c.hipsFirst=true;beep(1100,.1)}
+        else if(ph==='down'){c.hands=1;c.hipsFirst=hip<Math.max(hipTop,c.hip0)-3||hTopT-hipMaxT>=15;if(c.hipsFirst)beep(1100,.1);else beep(220,.22,'square')}}
+      // the real top is known once the hands start down: strike beep at 1/3 of your own backswing after it
+      if(ph!=='back'&&!c.tTop&&hTopT){c.tTop=hTopT;c.back=(hTopT-c.t0)/1000;c.impAt=hTopT+c.back*1000/3}
+      if(c.impAt&&!c.imp&&now>=c.impAt){c.imp=1;beep(1320,.12)}
+      if(c.tTop&&!c.tImp&&hand<5)c.tImp=now;
+      if(ph==='done'&&!c.saved&&c.tImp){c.saved=1;const down=(c.tImp-c.tTop)/1000;this.reps.push({back:c.back,down,ratio:c.back/Math.max(.05,down),hipsFirst:checks.leadOk!=null?!!checks.leadOk:!!c.hipsFirst,err:Math.round(c.tImp-c.impAt)});
+        this.expTop=Math.round(this.expTop*.7+hTop*.3);store.set('ownTop',this.expTop);RH.sync()}},
+    report(){const r=this.reps;if(!r.length){say('No full swing came through','#E2812C');return}const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,ra=avg(r.map(x=>x.ratio)),hf=r.filter(x=>x.hipsFirst).length,er=avg(r.map(x=>Math.abs(x.err)));
+      const m=`${r.length} swing${r.length>1?'s':''} · tempo ${ra.toFixed(1)}:1 · hips first ${hf} of ${r.length} · strike ${Math.round(er)} ms off the beep`;say(m,ra>2.6&&ra<3.4&&hf===r.length?'#0B6E4F':'#E2812C');toast(m)}};
   const RH={on:false,t0:0,gap:4.2,reps:[],last:-1,cb:0,
     // a rep counts only if the hands really moved (not sensors sitting still, not simulated idle data)
     valid(r){if(!r||r.n<8)return false;const H=r.fr.map(q=>q.h).filter(v=>v!=null);return H.length>8&&Math.max(...H)-Math.min(...H)>=60},
@@ -1522,7 +1542,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       return g},
     stop(){if(!this.on)return;this.halt();this.report()},
     halt(){this.on=false;const e=$('lvRh');if(e){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}this.sync()},
-    sync(){const b=$('lvRv'),e=$('lvRh');if(!b)return;const n=this.reps.filter(r=>this.valid(r)).length;b.hidden=!this.on&&!n;b.textContent=n?`Review ${n} swing${n>1?'s':''}`:'Review';if(e)e.classList.toggle('pri',!this.on&&!n);if(e&&this.on)e.textContent='■ Stop'},
+    sync(){const b=$('lvRv'),e=$('lvRh');if(!b)return;const n=this.reps.filter(r=>this.valid(r)).length;b.hidden=!this.on&&!n;b.textContent=n?`Review ${n} swing${n>1?'s':''}`:'Review';if(e)e.classList.toggle('pri',!this.on&&!OWN.on&&!n);if(e&&(this.on||OWN.on))e.textContent='■ Stop'},
     report(){const reps=this.reps.filter(r=>this.valid(r)),p=PACE[pace],avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,mabs=a=>avg(a.map(Math.abs));
       if(!reps.length){const m=!this.reps.length?'Stopped':src==='sens'&&S.source==='sim'?'No swing came through: the sensors are set to Simulated. Tap the sensor button and switch to Real sensors, or use Camera.':'No swing came through, so there’s no score. Check the sensors are connected, or switch to Camera.';say(m,'#E2812C');toast(m);return}
       // transition order from the recorded frames: when the hands peaked minus when the hips peaked (+ = hips started down first)
@@ -1595,7 +1615,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     $('rvSl').oninput=e=>{stop();pos=+e.target.value/1000;show()};$('rvPlay').onclick=play;pick(ri);return{stop,pick,show,_set:v=>{pos=v;show()}}}
   function chip(k,t,c){const e=$('lvC_'+k);if(!k){['s','t','d'].forEach(x=>{const y=$('lvC_'+x);if(y){y.style.borderColor='';y.querySelector('b').textContent='–';y.querySelector('b').style.color=''}});return}if(!e)return;e.style.borderColor=c;const bb=e.querySelector('b');bb.textContent=t;bb.style.color=c}
   function say(t,c,f){if(t===lastMsg&&performance.now()-msgT<1500)return;lastMsg=t;msgT=performance.now();flash=performance.now();flashC=c;if(f)beep(f[0],f[1],f[2]||'sine');const e=$('lvMsg');if(e){e.textContent=t;e.style.color=c}if($('lvVoice')&&$('lvVoice').classList.contains('on'))VOICE.say(t.replace(/^[✓✕!] /,''),0)}
-  function newBase(){shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
+  function newBase(){OWN.c=null;shTop=0;hTopT=0;hipMaxT=0;prevH=null;prevP=null;ph='addr';hTop=0;hipTop=0;checks={};trailH=[];trailP=[];chip();if(!RH.on)say('Ready. Swing when you like','#6E746B')}
   function tick(){raf=requestAnimationFrame(tick);if(!$('lvSvg')){stop();return}const now=performance.now();G=RH.tick(now);
     if(src==='cam'){if(!CAM.on||CAM.h==null||now-CAM.seen>600){draw(null);return}
       if(CAM.quiet(now)){if(!stillSince)stillSince=now;if(now-stillSince>800&&!zeroed){zeroed=true;camBase={h:CAM.h,p:CAM.p,s:CAM.s};newBase()}}else{stillSince=0;zeroed=false}
@@ -1625,11 +1645,11 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       if(hip>hipTop&&hand>25){hipTop=hip;hipMaxT=performance.now()}if(hand>hTop){hTop=hand;hTopT=performance.now();if(s0!=null)shTop=s0}else if(hand<hTop-15&&hTop>60){ph='down';
         const ht=Math.round(hipTop);if(hipTop<35){chip('t',`Short · ${ht}°`,'#E2812C');say(`! Turn the hips more · ${ht}°`,'#E2812C',[330,.2])}else if(hipTop>58){chip('t',`Too much · ${ht}°`,'#E2812C');say(`! Too much hip turn · ${ht}°`,'#E2812C',[330,.2])}else{chip('t',`Good · ${ht}°`,'#0B6E4F');say(`✓ Good turn · hips ${ht}°`,'#0B6E4F',[880,.1])}}}
     if(ph==='down'&&!checks.lead&&hand<hTop*.6){checks.lead=1;const want=idealHip(hand,true),ld=Math.round(hTopT-hipMaxT);
-      if(hip>want+TOL*1.5||ld<-30){chip('d','Arms led','#E5533D');say(ld<-30?'✕ Arms started down first':'✕ Hips late · arms are leading','#E5533D',[220,.25,'square'])}
+      checks.leadOk=!(hip>want+TOL*1.5||ld<-30);if(hip>want+TOL*1.5||ld<-30){chip('d','Arms led','#E5533D');say(ld<-30?'✕ Arms started down first':'✕ Hips late · arms are leading','#E5533D',[220,.25,'square'])}
       else{chip('d',ld>=15?`Hips led · ${ld} ms`:'Hips led','#0B6E4F');say(ld>=15?`✓ Hips started down ${ld} ms before the hands`:'✓ Hips led the way down','#0B6E4F',[1100,.12])}}
     if(ph==='down'&&hand<-40){ph='done';if(!sgS&&s0!=null&&Math.abs(s0-shTop)>3){sgS=Math.sign(s0-shTop);shift=s0*sgS}}
     if(ph!=='addr'){trailH.push(hand);trailP.push(hip);if(trailH.length>30){trailH.shift();trailP.shift()}}
-    cur={hand,hip,shift,t:performance.now()};draw({hand,hip,shift,down:ph==='down'||ph==='done'})}
+    cur={hand,hip,shift,t:performance.now()};OWN.cue(hand,hip,cur.t);draw({hand,hip,shift,down:ph==='down'||ph==='done'})}
   // one ring: hands on the outer track, hips on the inner one, both from 6 o'clock and turning up the left side going back; amber = the guide
   function draw(v){const svg=$('lvSvg');if(!svg)return;const f1=n=>n.toFixed(1),CX=160,CY=150,RO=124,RI=88,P=(r,a)=>{const t=(90+a)*Rr;return[CX+Math.cos(t)*r,CY+Math.sin(t)*r]};
     const arc=(r,a0,a1)=>{if(Math.abs(a1-a0)<.5)return'';const p0=P(r,a0),p1=P(r,a1),lg=Math.abs(a1-a0)>180?1:0,sw=a1>a0?1:0;return`M${f1(p0[0])} ${f1(p0[1])}A${r} ${r} 0 ${lg} ${sw} ${f1(p1[0])} ${f1(p1[1])}`};
@@ -1668,21 +1688,21 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     $('lvSvg').innerHTML=g+'</g>'}
   function open(el){if(el.querySelector('#lvSvg')){if(!raf)raf=requestAnimationFrame(tick);return}audioOn();const sim=S.source==='sim';
     el.innerHTML=`<div class="m3row" role="group" aria-label="Driven by" style="margin-bottom:8px"><button data-lvs="sens">Sensors</button><button data-lvs="cam">Camera</button></div>
-      <div class="m3row" role="group" aria-label="Pace" style="margin-bottom:8px">${PACE.map((q,i)=>`<button data-lvp="${i}">${q.l} · ${(q.b+q.d).toFixed(1)} s</button>`).join('')}</div>
+      <div class="m3row" role="group" aria-label="Pace" style="margin-bottom:8px">${PACE.map((q,i)=>`<button data-lvp="${i}">${q.l} · ${(q.b+q.d).toFixed(1)} s</button>`).join('')}<button data-lvp="3">Your pace</button></div>
       <div class="card" style="padding:12px 6px 6px;overflow:hidden;position:relative"><video id="lvV" playsinline muted hidden style="position:absolute;right:10px;top:40px;width:64px;height:86px;object-fit:cover;border-radius:10px;transform:scaleX(-1);opacity:.9"></video><svg id="lvSvg" viewBox="0 0 320 352" role="img" aria-label="Live ring: your hands on the outer track and your hips on the inner track, from 6 o'clock up the left side going back. Amber marks the guide."></svg></div>
       <div id="lvMsg" style="text-align:center;font:700 18px/1.2 Plus Jakarta Sans,sans-serif;min-height:24px;margin:12px 0 6px;color:#6E746B">${needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors'}</div>
       <div class="lvchips"><div id="lvC_s"><span>Start</span><b>–</b></div><div id="lvC_t"><span>Turn</span><b>–</b></div><div id="lvC_d"><span>Down</span><b>–</b></div></div>
       <div class="btns" style="margin-top:12px"><button class="btn pri big" id="lvRh" style="flex:1">▶ Follow the rhythm</button><button class="btn pri big" id="lvRv" style="flex:1.4" hidden>Review</button><button class="btn tog" id="lvVoice">Voice</button></div>
-      <div class="lbl" style="font-size:12px;margin-top:10px">Outer track: your lead hand. Inner track: your hips. Both start at the bottom and turn up the left side going back. Amber is the guide: where your hips should be, and in Follow the rhythm where both should be right now, with a beep at the start, the top and impact. Belt sensor at the buckle, hand sensor on the back of the lead hand. Hold still for a second at address, then swing.</div>`;
-    const sb=null;$('lvRh').onclick=()=>{VOICE.unlock();RH.on?RH.halt():RH.start()};$('lvRv').onclick=()=>{RH.on?RH.stop():RH.report()};RH.sync();
-    const syncP=()=>el.querySelectorAll('[data-lvp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lvp===pace));el.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{pace=+b.dataset.lvp;syncP();if(RH.on){RH.on=false;RH.start()}});syncP();
+      <div class="lbl" style="font-size:12px;margin-top:10px">Outer track: your lead hand. Inner track: your hips. Both start at the bottom and turn up the left side going back. Amber is the guide: where your hips should be, and in Follow the rhythm where both should be right now, with a beep at the start, the top and impact. With Your pace there's no set timing: you swing when you like and the sounds follow you. A low tick means let the hips turn, a rising two-tone near the top means start down with the hips, a high note means now the hands, and the top note is where the strike should be for a 3:1 tempo. Belt sensor at the buckle, hand sensor on the back of the lead hand. Hold still for a second at address, then swing.</div>`;
+    const sb=null;$('lvRh').onclick=()=>{VOICE.unlock();if(pace===3){OWN.on?OWN.halt():OWN.start();return}RH.on?RH.halt():RH.start()};$('lvRv').onclick=()=>{RH.on?RH.stop():RH.report()};RH.sync();
+    const syncP=()=>el.querySelectorAll('[data-lvp]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.lvp===pace));el.querySelectorAll('[data-lvp]').forEach(b=>b.onclick=()=>{pace=+b.dataset.lvp;syncP();if(OWN.on){OWN.on=false;OWN.c=null}if(RH.on){RH.on=false;if(pace===3)RH.halt();else RH.start()}const e=$('lvRh');if(e&&!RH.on&&!OWN.on){e.textContent='▶ Follow the rhythm';e.classList.add('pri')}});syncP();
     const syncS=()=>{el.querySelectorAll('[data-lvs]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lvs===src));if(sb)sb.hidden=src==='cam'};
     el.querySelectorAll('[data-lvs]').forEach(b=>b.onclick=async()=>{audioOn();src=b.dataset.lvs;syncS();ph='wait';base=null;zeroed=false;camBase=null;SH=null;sg=0;sgP=0;sgS=0;chip();
       if(src==='cam'){$('lvMsg').textContent='Starting the camera…';try{await CAM.start();$('lvMsg').textContent='Stand face-on, whole body in view. Hold still at address';$('lvMsg').style.color='#6E746B'}catch(e){CAM.stop();$('lvMsg').textContent=e&&e.name==='NotAllowedError'?'Camera access was refused.':(e&&e.message||'The camera couldn’t start.');$('lvMsg').style.color='#E2812C'}}
       else{CAM.stop();$('lvMsg').textContent=needOk('seq')?'Hold still at address':'Connect the belt and lead hand sensors';$('lvMsg').style.color='#6E746B'}});syncS();$('lvVoice').onclick=e=>{VOICE.unlock();e.target.classList.toggle('on')};
     if(S.mode!=='seq')setMode('seq');ph='wait';base=null;zeroed=false;sg=0;stop();raf=requestAnimationFrame(tick)}
-  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;CAM.stop();RH.on=false}
-  return{open,stop,_rh:RH}})();
+  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;CAM.stop();RH.on=false;OWN.on=false}
+  return{open,stop,_rh:RH,_own:OWN}})();
 window.__LIVE=LIVE;
 window.__M3D=M3D;window.__TT=TT;
 /* ============ video analysis (on device) ============ */
