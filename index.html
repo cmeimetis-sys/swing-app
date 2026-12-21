@@ -1653,7 +1653,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     // double tap: two sharp knocks on the hand/club sensor 0.12–0.7 s apart (club head tapped on the mat twice) = "I'm at address":
     // zero as soon as the club settles (0.3 s), then wait for the swing. Not during a swing.
     {const nearAddr=!base||2*Math.acos(Math.min(1,Math.abs(qmul(lh.q,qconj(base.h))[0])))*R<40,bf=h.buf;for(let i=Math.max(1,bf.length-40);i<bf.length;i++){const sm=bf[i];if(sm.t<=kScan)continue;kScan=sm.t;
-      if(Math.abs(sm.am-bf[i-1].am)>.9&&sm.t-kLast>120){if(sm.t-kLast<=700&&nearAddr&&(ph==='addr'||ph==='wait'||ph==='done'||(ph==='back'&&hTop<50))){dblAt=sm.t;kLast=0}else kLast=sm.t}}}
+      if(Math.abs(sm.am-bf[i-1].am)>.9&&sm.t-kLast>120){if(sm.t-kLast<=700&&(ph==='addr'||ph==='wait'||(ph==='done'&&nearAddr)||(ph==='back'&&hTop<50))){dblAt=sm.t;kLast=0}else kLast=sm.t}}}
     if(dblAt&&now-dblAt>300){const calm=h.buf.filter(x=>x.t>now-250).every(x=>x.gm<40);if(calm){dblAt=0;usedDbl=true;zeroed=true;base={h:lh.q,b:lb.q};newBase();const ux=qrot(lb.q,[1,0,0]),un=Math.hypot(ux[0],ux[1])||1;SH={u:[ux[0]/un,ux[1]/un],v:0,x:0,bias:0,lt:lb.t};beep(990,.08);setTimeout(()=>beep(1320,.1),90);say('Set. Swing when you like','#0B6E4F')}else if(now-dblAt>2500)dblAt=0}
     const autoZero=!(OWN.on&&usedDbl);
     if(quiet){if(!stillSince)stillSince=now;if(autoZero&&now-stillSince>800&&!zeroed){zeroed=true;base={h:lh.q,b:lb.q};newBase();const ux=qrot(lb.q,[1,0,0]),un=Math.hypot(ux[0],ux[1])||1;SH={u:[ux[0]/un,ux[1]/un],v:0,x:0,bias:0,lt:lb.t}}}else{stillSince=0;zeroed=false}
