@@ -1118,8 +1118,9 @@ function swingScore(){const val=id=>{const l=LINKS.find(x=>x.id===id),x=l&&linkV
   const V=S.vid,R=S.results.seq,tr=V&&V.back&&V.dsw&&(!R||V.at>(R.at||0))?V.back/V.dsw:R&&R.back&&R.dsw?R.back/R.dsw:null;
   const parts=[{n:'Sequence',v:avg([val('take'),val('down')]),go:'take'},{n:'Turn',v:avg([val('open'),val('stretch')]),go:'open'},{n:'Stability',v:val('sway'),go:'sway'},{n:'Tempo',v:tr?tempoScore(tr):null,go:'tempo',sub:tr?tr.toFixed(1)+':1':''},{n:'Wrist',v:val('wTop'),go:'wTop'}];
   return{parts,total:avg(parts.map(p=>p.v))}}
+let scDone=null;
 function scoreCard(){const S_=swingScore();if(S_.total==null)return'';const col=v=>v==null?'#C9D1D6':v>=85?'#14936A':v>=65?'#E0912B':'#E5533D',C=2*Math.PI*52;
-  return`<div class="score" role="group" aria-label="Swing score ${S_.total} out of 100"><div class="scring"><svg viewBox="0 0 128 128"><circle class="bg" cx="64" cy="64" r="52"/><circle class="fg" id="scFg" cx="64" cy="64" r="52" stroke="${col(S_.total)}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-off="${(C*(1-S_.total/100)).toFixed(1)}"/></svg><div class="scnum"><b>${S_.total}</b><span>SCORE</span></div></div>
+  return`<div class="score" role="group" aria-label="Swing score ${S_.total} out of 100"><div class="scring"><svg viewBox="0 0 128 128"><circle class="bg" cx="64" cy="64" r="52"/><circle class="fg" id="scFg" cx="64" cy="64" r="52" stroke="${col(S_.total)}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${scDone===S_.total?(C*(1-S_.total/100)).toFixed(1):C.toFixed(1)}" data-off="${(C*(1-S_.total/100)).toFixed(1)}" data-t="${S_.total}"/></svg><div class="scnum"><b>${S_.total}</b><span>SCORE</span></div></div>
     <div class="parts">${S_.parts.map(p=>`<button class="pt ${p.v==null?'off':''}" data-sp="${p.go}"><span>${p.n}</span><i><u style="width:${p.v||0}%;background:${col(p.v)}"></u></i><b>${p.v==null?'–':p.v}</b></button>`).join('')}</div></div>`}
 // ---- swing analysis as a story card: big score, segmented bars, the one fix, four positions, 3D and Drill it
 function renderStory(){const el=$('story');if(!el)return;const S_=swingScore(),f=focusLink();if(S_.total==null&&!f){el.innerHTML='';return}
@@ -1185,7 +1186,7 @@ function renderToday(){
   if($('goPr'))$('goPr').onclick=()=>{audioOn();if(S.pr.link!==sel.id){S.pr.link=sel.id;S.pr.rung=0}S.prRun={on:true,res:[]};S.prMsg='';S.prReveal=false;store.set('pr',S.pr);go('practice')};
   document.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{S.sel=b.dataset.sl;renderAll()});
   document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{const g=b.dataset.sp;if(g==='tempo'){S.pr.link='tempo';go('practice')}else{S.sel=g;renderAll()}});
-  {const fg=$('scFg');if(fg)requestAnimationFrame(()=>requestAnimationFrame(()=>fg.style.strokeDashoffset=fg.dataset.off))}
+  {const fg=$('scFg');if(fg&&scDone!==+fg.dataset.t){scDone=+fg.dataset.t;requestAnimationFrame(()=>requestAnimationFrame(()=>fg.style.strokeDashoffset=fg.dataset.off))}}
   {const ls=$('lastSess');if(ls)ls.onclick=()=>{const a=store.get('capsess',[]);if(a.length)capSummary(a[a.length-1])}}
   {const oc=$('ownSess');if(oc)oc.onclick=()=>{const o=store.get('ownLast',null);if(o)LIVE.review(o.reps)}}
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g==='tempo'){S.pr.link='tempo';go('practice')}else{if(g==='replay')setMode(sel.mode);go(g)}});
