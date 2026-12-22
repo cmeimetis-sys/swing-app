@@ -1727,8 +1727,8 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       g+=`<path d="${arc(RI,0,hip)}" fill="none" stroke="#E2812C" stroke-width="14" stroke-linecap="round"/>`;const r2=P(RI,hip);g+=`<circle cx="${f1(r2[0])}" cy="${f1(r2[1])}" r="8" fill="#fff" stroke="#E2812C" stroke-width="4"/>`}
     if(G&&G.ph!=='count'){const a=P(RO,G.hand),b=P(RI,G.hip);g+=`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="13" fill="none" stroke="#E0912B" stroke-width="3.5"/><circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="11" fill="none" stroke="#E0912B" stroke-width="3.5"/>`}
     else if(v&&wantHip!=null){const b=P(RI,wantHip);g+=`<circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="10" fill="none" stroke="#E0912B" stroke-width="3" stroke-dasharray="4 3"/>`}
-    // P2–P9 ticks on the hands track
-    [[35,'P2'],[90,'P3'],[-35,'P8'],[-90,'P9']].forEach(([a,t])=>{const p0=P(RO-11,a),p1=P(RO+11,a),pl=P(RO+22,a);g+=`<line x1="${f1(p0[0])}" y1="${f1(p0[1])}" x2="${f1(p1[0])}" y2="${f1(p1[1])}" stroke="#B9C2C8" stroke-width="2"/><text x="${f1(pl[0])}" y="${f1(pl[1]+4)}" text-anchor="middle" font-size="10" font-weight="700" fill="#9AA096">${t==='P2'?'P2·6':t==='P3'?'P3·5':t}</text>`});
+    // P1–P10 ticks on the hands track (P4 at the guide's top, or your learnt top in Your pace)
+    const topA=clamp(pace===3&&OWN.expTop?OWN.expTop:150,100,175);[[0,'P1·7'],[35,'P2·6'],[90,'P3·5'],[topA,'P4'],[-35,'P8'],[-90,'P9'],[-150,'P10']].forEach(([a,t])=>{const p0=P(RO-11,a),p1=P(RO+11,a),pl=P(a===0?RO-21:RO+22,a);g+=`<line x1="${f1(p0[0])}" y1="${f1(p0[1])}" x2="${f1(p1[0])}" y2="${f1(p1[1])}" stroke="#B9C2C8" stroke-width="2"/><text x="${f1(pl[0])}" y="${f1(pl[1]+4)}" text-anchor="middle" font-size="10" font-weight="700" fill="#9AA096">${t}</text>`});
     const PN=['','Address','Shaft parallel','Lead arm parallel','Top','Lead arm parallel','Shaft parallel','Impact','Shaft parallel','Trail arm parallel','Finish'];
     if(v&&v.P)g+=`<text x="${CX}" y="${CY-34}" text-anchor="middle" font-size="13" font-weight="800" fill="#2F6FE0">P${v.P} · ${PN[v.P]}</text>`;
     // centre word
