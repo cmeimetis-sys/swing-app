@@ -1587,6 +1587,8 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
       if(!reps.length){const m=!this.reps.length?'Stopped':src==='sens'&&S.source==='sim'?'No swing came through: the sensors are set to Simulated. Tap the sensor button and switch to Real sensors, or use Camera.':'No swing came through, so there’s no score. Check the sensors are connected, or switch to Camera.';say(m,'#E2812C');toast(m);return}
       // transition order from the recorded frames: when the hands peaked minus when the hips peaked (+ = hips started down first)
       const leadOf=r=>{const F=r.fr.filter(q=>q.h!=null&&q.p!=null&&(q.ph==='back'||q.ph==='down'));if(F.length<10)return null;let a=F[0],b=F[0];for(const q of F){if(q.h>a.h)a=q;if(q.p>b.p)b=q}return a.h>60?(a.t-b.t)*1000:null};
+      // a swing recorded before the hip direction was settled can have the belt reversed: going back, the hips always turn the same way as the hands
+      reps.forEach(r=>{const B=r.fr.filter(q=>q.h!=null&&q.p!=null&&q.ph==='back'&&q.h>60).map(q=>q.p).sort((a,b)=>a-b);if(B.length>3&&B[B.length>>1]<-5){r.fr.forEach(q=>{if(q.p!=null)q.p=-q.p});r.pb=[];r.pd=[];r.fr.forEach(q=>{if(q.p==null)return;const ep=clamp(q.p-q.gp,-60,60);if(q.ph==='back')r.pb.push(ep);else if(q.ph==='down')r.pd.push(ep)});r.flipped=1}});
       reps.forEach(r=>r.lead=leadOf(r));
       const sc=r=>Math.round(clamp(100-(r.lead!=null?Math.min(10,Math.max(0,-r.lead)/8):0)-.5*mabs([...r.hb,...r.hd])-1.1*mabs([...r.pb,...r.pd])-1.2*Math.max(0,mabs(r.sd)-STOL)-(r.topS!=null?1.5*Math.max(0,SWAY-r.topS):0),0,100)),scores=reps.map(sc),tot=Math.round(avg(scores));
       const all=k=>reps.flatMap(r=>r[k]),hb=avg(all('hb')),hd=avg(all('hd')),pb=avg(all('pb')),pd=avg(all('pd')),sdA=all('sd'),sd=avg(sdA),tops=reps.filter(r=>r.topS!=null).map(r=>r.topS),topS=tops.length?avg(tops):null,sways=tops.filter(v=>v<SWAY).length;
@@ -1693,7 +1695,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     const hr=twistZ(qmul(lb.q,qconj(base.b)));
     // vote once per backswing, only when it's clearly a real turn (lead arm past parallel, belt turned 10°+); the running vote is kept between visits,
     // so one odd swing (or a waggle, a step, picking up the club) can't flip the hips for the next ones
-    if(AX&&!hipSet&&hv>90&&Math.abs(hr)>10){hipSet=true;hipVote=clamp(hipVote+Math.sign(hr),-3,3);if(hipVote)hipSg=Math.sign(hipVote);store.set('hipVote',hipVote)}
+    if(AX&&!hipSet&&hv>90&&Math.abs(hr)>10){hipSet=true;const s_=Math.sign(hr);hipVote=Math.abs(hipVote)===3?hipVote+(s_!==Math.sign(hipVote)?s_:0):Math.abs(hr)>20?2*s_:clamp(hipVote+s_,-2,2);if(hipVote)hipSg=Math.sign(hipVote);store.set('hipVote',hipVote)}
     judge(hv,hr*(hipSg||sgZ||1),SH?SH.x*100:null)}
   function judge(h0,p0,s0){const unw=(a,p)=>{if(p==null)return a;while(a-p>180)a-=360;while(a-p<-180)a+=360;return a};
     let hand=unw(h0,prevH),hip=unw(p0,prevP);prevH=hand;prevP=hip;
