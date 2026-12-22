@@ -479,7 +479,7 @@ function encodePacket(acc,gyro,e){const b=new ArrayBuffer(20),v=new DataView(b);
   for(let i=0;i<3;i++){put(i,acc[i],16);put(3+i,gyro[i],2000);put(6+i,e[i],180)}return new Uint8Array(b)}
 // battery: register 0x64 in 0.01 V (WitMotion's table); some firmware reports on another scale where 830+ is full
 function battPct(v){if(!v)return null;if(v>600)v=v*396/830;const T=[[396,100],[393,90],[387,75],[382,60],[379,50],[377,40],[373,30],[370,20],[368,15],[350,10],[340,5]];for(const[t,p]of T)if(v>=t)return p;return 0}
-function battSet(s,raw){const p=battPct(raw);if(p==null)return;const ch=p!==s.batt;s.batt=p;s.battAt=Date.now();if(ch&&!$('scrim').hidden&&$('sheet').querySelector('[data-role]'))renderSheet();if(p<=10&&!s.battWarned){s.battWarned=1;toast(`${s.name}: battery ${p}%. Charge it soon.`)}}
+function battSet(s,raw){const p=battPct(raw);if(p==null)return;const ch=p!==s.batt;s.batt=p;s.battAt=Date.now();if(ch&&!$('scrim').hidden&&$('sheet').querySelector('[data-sens]'))renderSheet();if(p<=10&&!s.battWarned){s.battWarned=1;toast(`${s.name}: battery ${p}%. Charge it soon.`)}}
 function battTag(s){if(s.batt==null)return s.status==='on'?'<div class="meta">Battery: reading…</div>':'';const p=s.batt,c=p<=20?'#E5533D':p<=40?'#E2812C':'#0B6E4F',w=Math.max(1,Math.round(p/100*14));
   return`<div class="meta" style="color:${c};font-weight:600"><svg width="22" height="11" viewBox="0 0 22 11" style="vertical-align:-1px;margin-right:4px" aria-hidden="true"><rect x=".5" y=".5" width="18" height="10" rx="2.5" fill="none" stroke="currentColor"/><rect x="19.5" y="3.5" width="2" height="4" rx="1" fill="currentColor"/><rect x="2.5" y="2.5" width="${w}" height="6" rx="1" fill="currentColor"/></svg>Battery ${p}%${s.status!=='on'?' (last seen)':''}</div>`}
 const READ_BATT=[0xFF,0xAA,0x27,0x64,0x00];
@@ -2182,7 +2182,7 @@ function renderAll(){setTimeout(()=>AWAKE.sync(),0);const pk=$('park');pk.append
   else if(S.tab==='live')LIVE.open($('livec'));
   else if(S.tab==='play'){if(window.PLAY)PLAY.enter($('play'))}
   else renderProgress();
-  renderFoot();if(!$('scrim').hidden)renderSheet()}
+  renderFoot();if(!$('scrim').hidden&&$('sheet').querySelector('[data-sens]'))renderSheet()}
 
 /* ============ sensors sheet ============ */
 function openSheet(){$('scrim').hidden=false;renderSheet();setTimeout(()=>{const b=$('sheet').querySelector('button');if(b)b.focus()},30)}
@@ -2193,7 +2193,7 @@ function sheetMotion(){if(sheetMotion.on)return;sheetMotion.on=true;const step=(
 function renderSheet(){
   const el=$('sheet'),sim_=S.source==='sim',stTxt={on:'streaming',off:'not connected',connecting:'connecting…',reconnecting:'reconnecting…'};
   const opts=r=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${k===r?'selected':''}>${v}</option>`).join('');
-  el.innerHTML=`<div class="row"><h2 id="sheetTitle">Sensors</h2><button class="btn" id="closeSh">Done</button></div>
+  el.innerHTML=`<div class="row" data-sens="1"><h2 id="sheetTitle">Sensors</h2><button class="btn" id="closeSh">Done</button></div>
    <div class="seg" role="group" aria-label="Sensor source"><button data-src="sim" aria-pressed="${sim_}">Simulated</button><button data-src="ble" aria-pressed="${!sim_}">Real sensors</button></div>
    ${!sim_&&!bleOk()?`<div class="need"><b>Bluetooth isn't available here.</b><div class="lbl" style="margin-top:4px">${inFrame?'This viewer blocks Bluetooth. Open the standalone copy of this page in the Bluefy browser on your iPhone.':'Open this page in the Bluefy browser on iPhone, or Chrome on Android or desktop.'}</div></div>`:''}
    ${S.sensors.map((s,i)=>`<div class="sens" data-mvrow="${i}"><span class="dot ${s.status==='on'?'g':s.status==='off'?'':'a'}"></span>
