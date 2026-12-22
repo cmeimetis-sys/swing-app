@@ -1565,12 +1565,14 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
   const RH={on:false,t0:0,gap:4.2,reps:[],last:-1,cb:0,
     // a rep counts only if the hands really moved (not sensors sitting still, not simulated idle data)
     valid(r){if(!r||r.n<8)return false;const H=r.fr.map(q=>q.h).filter(v=>v!=null);return H.length>8&&Math.max(...H)-Math.min(...H)>=60},
-    ghost(now){const p=PACE[pace],rep=p.b+p.d+.6+this.gap;let t=(now-this.t0)/1000;if(t<0)return{hand:0,hip:0,ph:'count',left:-t,k:-1,t:0};const k=Math.floor(t/rep);t-=k*rep;if(t>rep-3)return{hand:0,hip:0,sh:0,ph:'count',left:rep-t,k,t};
+    ghost(now){const p=PACE[pace],W={hand:0,hip:0,sh:0,ph:'count',wait:true,left:3,k:this.k-1,t:0};if(this.t0==null)return W;let t=(now-this.t0)/1000;if(t<0)return{hand:0,hip:0,sh:0,ph:'count',left:-t,k:this.k-1,t:0};if(t>p.b+p.d+.6+1.2){this.t0=null;this.k++;this.st=null;W.k=this.k-1;return W}const k=this.k;
       let hand,ph;if(t<p.b){hand=150*ease(t/p.b);ph='back'}else if(t<p.b+p.d){const x=(t-p.b)/p.d;hand=150*(1-x*x);ph='down'}else if(t<p.b+p.d+.6){const x=(t-p.b-p.d)/.6;hand=-150*(1-(1-x)*(1-x));ph='fin'}else{hand=-150;ph='rest'}
       const lead=.05*p.d/.3,th=p.b-lead,sh=t<th?idealShift(hand,false):t<p.b+p.d?shiftDown((t-th)/(p.d+lead)):11.5,hip=t<th?45*ease((t/th-.2)/.8):t<p.b+p.d?hipDown((t-th)/(p.d+lead)):ph==='fin'?-40-50*clamp((t-p.b-p.d)/.6,0,1):-90;return{hand,hip,sh,ph,k,t}},
-    start(){audioOn();const p=PACE[pace];this.on=true;this.reps=[];this.last=-1;this.t0=performance.now()+3000;this.cb=0;
-      const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}this.sync();say('Follow the amber guide. 3, 2, 1…','#E0912B')},
-    tick(now){if(!this.on)return null;const g=this.ghost(now),p=PACE[pace];if(g.ph==='count'){const c=Math.ceil(g.left);if(c!==this.cb&&c>=1&&c<=3){this.cb=c;beep(660,.08)}}else this.cb=0;
+    start(){audioOn();const p=PACE[pace];this.on=true;this.reps=[];this.last=-1;this.t0=null;this.k=0;this.st=null;this.cb=0;
+      const e=$('lvRh');if(e){e.textContent='■ Stop';e.classList.remove('pri')}this.sync();say('Get set at address and keep still. The count starts when you’re ready.','#E0912B')},
+    // wait at address: hands near the bottom and both sensors steady (within 4°) for 0.8 s, then 3, 2, 1
+    ready(now){const fresh=cur&&now-cur.t<150;if(!fresh||Math.abs(cur.hand)>20){this.st=null;return false}if(!this.st||Math.abs(cur.hand-this.st.h)>4||Math.abs(cur.hip-this.st.p)>4){this.st={t:now,h:cur.hand,p:cur.hip};return false}return now-this.st.t>=800},
+    tick(now){if(!this.on)return null;if(this.t0!=null&&now<this.t0&&cur&&now-cur.t<150&&Math.abs(cur.hand)>25){this.t0=null;this.st=null;this.cb=0;say('Moved. Get set again and keep still.','#E0912B')}if(this.t0==null&&this.ready(now)){this.t0=now+3000;this.st=null;say(this.k?'Ready. 3, 2, 1…':'Ready. Follow the amber guide. 3, 2, 1…','#E0912B')}const g=this.ghost(now),p=PACE[pace];if(g.ph==='count'&&!g.wait){const c=Math.ceil(g.left);if(c!==this.cb&&c>=1&&c<=3){this.cb=c;beep(660,.08)}}else this.cb=0;
       if(g.k>=0&&g.k!==this.last){this.last=g.k;this.reps[g.k]={hb:[],hd:[],pb:[],pd:[],sd:[],n:0,fr:[]};beep(990,.16);this.sync()}
       if(g.k>=0){const R=this.reps[g.k],fr=R.fr,fresh=cur&&now-cur.t<150;if(R.s0==null&&fresh&&cur.shift!=null&&g.t<.15)R.s0=cur.shift;if(!fr.length||g.t-fr[fr.length-1].t>=.03)fr.push({t:g.t,ph:g.ph,gh:g.hand,gp:g.hip,gs:g.sh,h:fresh?cur.hand:null,p:fresh?cur.hip:null,s:fresh&&cur.shift!=null?cur.shift:null});if(g.ph==='back'&&g.t>p.b-.03&&!R.top){R.top=1;beep(880,.08);if(sgS&&cur&&now-cur.t<150&&cur.shift!=null&&R.s0!=null)R.topS=cur.shift-R.s0}if(g.ph==='down'&&g.t>p.b+p.d-.03&&!R.imp){R.imp=1;beep(1320,.1)}
         if(cur&&now-cur.t<150&&(g.ph==='back'||g.ph==='down')){const eh=clamp(cur.hand-g.hand,-90,90),ep=clamp(cur.hip-g.hip,-60,60);if(g.ph==='back'){R.hb.push(eh);R.pb.push(ep)}else{R.hd.push(eh);R.pd.push(ep);if(sgS&&cur.shift!=null)R.sd.push(clamp(cur.shift-g.sh,-25,25))}R.n++}}
@@ -1733,7 +1735,7 @@ const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
     if(v&&v.P)g+=`<text x="${CX}" y="${CY-34}" text-anchor="middle" font-size="13" font-weight="800" fill="#2F6FE0">P${v.P} · ${PN[v.P]}</text>`;
     // centre word
     let W='',w2='',wc='#13241B';
-    if(G){W=G.ph==='count'?String(Math.ceil(G.left)):G.ph==='back'&&G.t<.45?'Go':G.ph==='back'?(G.t>PACE[pace].b-.25?'Top':'Back'):G.ph==='down'?'Down':'Finish';if(W==='Top'){wc='#E0912B';w2='wait for it…'}else if(G.ph==='count'){wc='#E0912B';w2='back to address'}else if(W==='Go'){wc='#0B6E4F';w2=''}else if(W==='Back')w2='slow and wide';else if(W==='Down')w2='hips first'}
+    if(G&&G.wait){W='Set up';wc='#E0912B';w2='keep still at address'}else if(G){W=G.ph==='count'?String(Math.ceil(G.left)):G.ph==='back'&&G.t<.45?'Go':G.ph==='back'?(G.t>PACE[pace].b-.25?'Top':'Back'):G.ph==='down'?'Down':'Finish';if(W==='Top'){wc='#E0912B';w2='wait for it…'}else if(G.ph==='count'){wc='#E0912B';w2='back to address'}else if(W==='Go'){wc='#0B6E4F';w2=''}else if(W==='Back')w2='slow and wide';else if(W==='Down')w2='hips first'}
     else if(!v){W='Ready';w2=src==='cam'?'step into the frame':'connect the sensors';wc='#9AA096'}
     else{W=ph==='addr'?'Ready':ph==='back'?(hand>hTop-4&&hand>100?'Top':'Back'):ph==='down'?'Down':ph==='done'?'Finish':'Hold still';w2=ph==='addr'?'swing when you like':ph==='wait'?'at address':''}
     let w2c='#6E746B';if(OWN.on&&OWN.cueT&&performance.now()-OWN.cueT<900){w2=OWN.cueTxt;w2c=OWN.cueC}
