@@ -1020,7 +1020,7 @@ const TT=(()=>{
     $('tt-cam').onclick=()=>{VOICE.unlock();if(sensOn){sensOn=false;$('tt-sens').classList.remove('on')}TC.toggle()};
     $('tt-sens').onclick=()=>{VOICE.unlock();sensOn=!sensOn;$('tt-sens').classList.toggle('on',sensOn);if(sensOn){TC.off();setMode('seq')}sensStat()}}
   const timing=()=>{if(!running||!ctx)return null;const p=PRE[cur];return{ctx,t0,b:p.b,d:p.d,rep:p.b+p.d+gap,loop:true,lat:(ctx.outputLatency||0)+(ctx.baseLatency||0)}};
-  return{timing,sensorSwing,_draw:draw,enter(){if(!built)build();M3D.attach($('tt-3d'),()=>animT(curT));sensStat();if(running)return;presets();if(!PRE[cur])cur=1;draw(-1)},leave(){if(running)stop();TC.off();M3D.stop()}}})();
+  return{timing,sensorSwing,_draw:draw,enter(){if(!built)build();M3D.attach($('tt-3d'),()=>animT(curT));sensStat();if(running)return;presets();if(!PRE[cur])cur=1;draw(-1)},leave(){if(running)stop();TC.off();M3D.stopExt()}}})();
 
 /* ============ tempo camera: watches your hands live, scores each rep against the beat (video never shown) ============ */
 const TC=(()=>{let on=false,stream=null,v=null,buf=[],busy=false,scored=new Set(),scores=[],hideT=0,lastSeen=0,loopT=0;
@@ -1473,7 +1473,7 @@ const M3D=(()=>{let T=null,R,scene,cam,raf=0,root=null,mx=null,ring,ground,clk=0
   function restart(){clk=0;keyDone=false;hold=0;playing=true;caption();syncBtns()}
   async function attach(host,f){ext=f;try{await load();if(!R)await init(host);else if(R.domElement.parentElement!==host){host.innerHTML='';host.appendChild(R.domElement)}const ld=host.querySelector('.m3load');if(ld)ld.remove()}catch(e){host.innerHTML=`<div class="m3load lbl">3D couldn’t load here.</div>`;return false}
     if(ext!==f)return false;yaw=0;pitch=.1;view='face';stop();last=0;raf=requestAnimationFrame(frame);return true}
-  async function open(el){ext=null;if(!fid){const f=focusLink();fid=f?f.id:'down'}
+  async function open(el){if(raf&&!ext&&el.querySelector('#m3c')&&R&&el.contains(R.domElement)){syncBtns();return}ext=null;if(!fid){const f=focusLink();fid=f?f.id:'down'}
     el.innerHTML=`<div class="m3wrap"><div id="m3c" class="m3c"><div class="m3load lbl" id="m3ld">Loading the 3D golfer…</div></div><video id="m3vid" class="m3v" muted playsinline preload="auto"></video><div class="m3tag" style="left:10px;color:#E0912B">Ideal</div><div class="m3tag m3tagY" style="color:#2F6FE0">You</div><div class="m3cap" id="m3cap"></div><div class="m3hint">Drag to turn</div></div>
      <input type="range" id="m3scrub" min="0" max="1000" value="0" aria-label="Move through the swing">
      <div class="btns" style="margin-top:0"><button class="btn pri" id="m3play" style="flex:1">❚❚ Pause</button><button class="btn" data-m3s="1">1×</button><button class="btn" data-m3s="0.5">½×</button><button class="btn" data-m3s="0.25">¼×</button></div>
@@ -1491,7 +1491,7 @@ const M3D=(()=>{let T=null,R,scene,cam,raf=0,root=null,mx=null,ring,ground,clk=0
   function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
   function youNote(){const w=$('m3who'),t=$('m3you');if(!w||!t)return;w.hidden=!youD;
     t.innerHTML=youD?`Your video (${esc(youD.V.name||'video')}) plays next to the ideal swing. The two are lined up at the top and at impact. Your tempo: ${youD.V.back.toFixed(2)} s back, ${youD.V.dsw.toFixed(2)} s down.`:'Analyse a swing video and your own swing appears here next to the ideal one.'}
-  return{open,stop,attach,_dur:()=>DUR,setFault:f=>{fid=f},_seek:t=>{clk=t;playing=false;hold=0;keyDone=true},_t:k=>keyT(k),_ph:()=>PH,_you:()=>youD&&youD.dbg,_cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;camD=camT=null;view='free'},_view:()=>({view,yaw,pitch,camD}),_camT:a=>{camT=a}}})();
+  return{open,stop,stopExt:()=>{if(ext)stop()},attach,_dur:()=>DUR,setFault:f=>{fid=f},_seek:t=>{clk=t;playing=false;hold=0;keyDone=true},_t:k=>keyT(k),_ph:()=>PH,_you:()=>youD&&youD.dbg,_cam:(y,p,d)=>{yaw=y;pitch=p;dist=d;camD=camT=null;view='free'},_view:()=>({view,yaw,pitch,camD}),_camT:a=>{camT=a}}})();
 function renderM3D(){M3D.open($('m3d'))}
 /* ============ live hands & hips: two dials driven by the sensors in real time ============ */
 const LIVE=(()=>{let src='sens',camBase=null,sgP=0,G=null,SH=null,sgS=0,shTop=0;
@@ -2053,11 +2053,11 @@ function videoHeroInit(l){
   const sc=$('vScrub'),lo=Math.max(0,ph.addr-10),hi=Math.min(V.n-1,ph.fin+10);sc.min=lo;sc.max=hi;let cur=lo,want=null,busy=false;
   $('vTrack').insertAdjacentHTML('beforeend',[['Start',ph.tk],['Top',ph.top],['Impact',ph.imp]].map(([t,i])=>`<span class="vtick${t==='Top'?' up':''}" style="left:calc(13px + (100% - 26px) * ${((i-lo)/Math.max(1,hi-lo)).toFixed(4)})">${t}</span>`).join(''));
   const pump=()=>{if(busy||want==null||!v)return;const i=want;want=null;busy=true;seek(v,V.t0+i/V.fps).then(()=>{busy=false;show(cur);pump()})};
-  const at=i=>{i=clamp(Math.round(i),0,V.n-1);cur=i;sc.value=i;show(i);if(v){v.pause();want=i;pump()}};
+  let held=false;const at=i=>{held=false;i=clamp(Math.round(i),0,V.n-1);cur=i;sc.value=i;show(i);if(v){v.pause();want=i;pump()}};
   sc.oninput=()=>at(+sc.value);$('vPrev').onclick=()=>at(cur-1);$('vNext').onclick=()=>at(cur+1);
   const key={take:ph.tk+Math.round(.12*V.fps),down:Math.round(ph.top+(ph.imp-ph.top)*.5),open:ph.imp,stretch:ph.top+Math.round(.08*V.fps),sway:ph.top}[l.id]??ph.top;at(key);
   let raf=0;const loop=()=>{if(!$('vcv')){v&&v.pause();return}const i=Math.round((v.currentTime-V.t0)*V.fps);cur=i;sc.value=i;show(i);if(v.currentTime>=V.t0+V.ph.fin/V.fps||v.paused){v.pause();$('vPlay').textContent='▶ Slow-mo';return}raf=requestAnimationFrame(loop)};
-  $('vPlay').onclick=()=>{if(!v)return;if(!v.paused){v.pause();return}v.playbackRate=.25;seek(v,V.t0+Math.max(0,ph.addr-5)/V.fps).then(()=>{v.play().catch(()=>{});$('vPlay').textContent='❚❚ Pause';cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)})};
+  $('vPlay').onclick=()=>{if(!v)return;if(!v.paused){v.pause();held=true;return}v.playbackRate=.25;const fromHere=held&&v.currentTime<V.t0+V.ph.fin/V.fps-.02;held=false;(fromHere?Promise.resolve():seek(v,V.t0+Math.max(0,ph.addr-5)/V.fps)).then(()=>{v.play().catch(()=>{});$('vPlay').textContent='❚❚ Pause';cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)})};
   document.querySelectorAll('[data-vf]').forEach(b=>b.onclick=()=>at(ph[b.dataset.vf]))}
 const HORDER={seq:['take','down','open'],wrist:['wTop','wImp','wAddr'],sep:['stretch','topGap','impGap']};
 function heroKey(r){const o=HORDER[r.mode],ms=Object.fromEntries(metrics(r).map(x=>[x.k,verdict(x.v,x.k)]));return o.find(k=>ms[k]==='r')||o.find(k=>ms[k]==='a')||DRILL[r.mode].k}
